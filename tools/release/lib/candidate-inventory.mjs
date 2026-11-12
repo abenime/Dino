@@ -111,7 +111,7 @@ function expectedLocks(scope) {
   if (scope === 'android' || scope === 'all') {
     locks.push(
       { path: 'apps/android/gradle/wrapper/gradle-wrapper.properties', required: true },
-      { path: 'apps/android/gradle.lockfile', required: true }
+      { path: 'apps/android/app/gradle.lockfile', required: true }
     );
   }
   return locks;
