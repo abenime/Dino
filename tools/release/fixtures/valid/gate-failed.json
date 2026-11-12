@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "gate-result",
+  "gateId": "android-lint",
+  "candidateId": "dino-0.1.0-android",
+  "platform": "android",
+  "category": "lint",
+  "command": ["./gradlew", "--no-daemon", "lintRelease"],
+  "startedAt": "2026-11-12T08:02:00.000Z",
+  "finishedAt": "2026-11-12T08:02:02.000Z",
+  "durationMs": 2000,
+  "outcome": "fail",
+  "exitCode": 1,
+  "waiver": null,
+  "limitation": "Synthetic failure retained to test negative gate outcomes.",
+  "evidence": []
+}

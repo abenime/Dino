@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "subject": "first-launch-awakening-state-machine",
+  "initialState": "game",
+  "states": ["game", "transformation", "browser"],
+  "vectors": [
+    {"name": "ordinary score remains in game", "from": "game", "event": {"type": "score-changed", "score": 99}, "expected": {"state": "game", "persistOnboardingComplete": false}},
+    {"name": "threshold starts one transition", "from": "game", "event": {"type": "score-changed", "score": 100}, "expected": {"state": "transformation", "persistOnboardingComplete": false}},
+    {"name": "score overshoot starts transition", "from": "game", "event": {"type": "score-changed", "score": 104}, "expected": {"state": "transformation", "persistOnboardingComplete": false}},
+    {"name": "duplicate threshold event is idempotent", "from": "transformation", "event": {"type": "score-changed", "score": 105}, "expected": {"state": "transformation", "persistOnboardingComplete": false}},
+    {"name": "completed visual reveals browser then persists", "from": "transformation", "event": {"type": "transition-completed"}, "expected": {"state": "browser", "persistOnboardingComplete": true}},
+    {"name": "reduced motion uses same state contract", "from": "game", "event": {"type": "score-changed", "score": 100, "reducedMotion": true}, "expected": {"state": "transformation", "persistOnboardingComplete": false, "visual": "short-crossfade"}},
+    {"name": "failed transition recovers to game", "from": "transformation", "event": {"type": "transition-failed"}, "expected": {"state": "game", "persistOnboardingComplete": false}},
+    {"name": "returning launch starts in browser", "from": "game", "event": {"type": "launch", "onboardingComplete": true}, "expected": {"state": "browser", "persistOnboardingComplete": false}},
+    {"name": "replay does not clear completion", "from": "browser", "event": {"type": "replay-requested"}, "expected": {"state": "game", "persistOnboardingComplete": false, "retainExistingCompletion": true}},
+    {"name": "background during transition retains recoverable state", "from": "transformation", "event": {"type": "suspended"}, "expected": {"state": "transformation", "persistOnboardingComplete": false}}
+  ]
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54" width="96" height="54" shape-rendering="crispEdges" role="img" aria-labelledby="graveyard-title graveyard-desc">
+<title id="graveyard-title">Haunted Graveyard</title><desc id="graveyard-desc">A purple night graveyard with crooked stones, bare trees, mist, and a square moon.</desc>
+<rect fill="#100D1C" x="0" y="0" width="96" height="54"/><rect fill="#DED6A0" x="70" y="6" width="14" height="14"/><rect fill="#100D1C" x="70" y="6" width="5" height="5"/>
+<rect fill="#25203B" x="0" y="35" width="96" height="19"/><polygon fill="#3A3154" points="0,38 18,31 36,38 55,30 76,37 96,29 96,54 0,54"/>
+<rect fill="#171322" x="12" y="17" width="4" height="22"/><polygon fill="#171322" points="14,20 4,14 5,11 15,16"/><polygon fill="#171322" points="15,24 25,15 27,18 17,28"/>
+<rect fill="#6B6680" x="27" y="31" width="12" height="17"/><rect fill="#25203B" x="30" y="35" width="6" height="2"/><rect fill="#8C8299" x="54" y="28" width="13" height="20"/><rect fill="#25203B" x="59" y="23" width="3" height="13"/><rect fill="#25203B" x="55" y="27" width="11" height="3"/>
+<rect fill="#B8B2C2" x="5" y="42" width="28" height="3"/><rect fill="#8A8395" x="41" y="46" width="42" height="3"/><rect fill="#5B526B" x="75" y="34" width="3" height="16"/><rect fill="#5B526B" x="86" y="32" width="3" height="18"/>
+</svg>

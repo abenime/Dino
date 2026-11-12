@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate Kiro files after save",
+      "trigger": "PostFileSave",
+      "description": "Checks steering, spec, hook, and protected intent-file structure after Kiro document saves without changing files.",
+      "matcher": "^\\.kiro/(steering/.*\\.md|specs/.*/(requirements|design|tasks)\\.md|hooks/.*\\.json)$",
+      "action": {
+        "type": "command",
+        "command": "node tools/validate-specs.mjs"
+      },
+      "timeout": 60
+    }
+  ]
+}

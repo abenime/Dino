@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.npm-cache/
+*.log
+.DS_Store
+src-tauri/target/
+src-tauri/gen/
+.vite/
+coverage/
+public/generated/
+src/lib/generated/
+.shared-sync-*/

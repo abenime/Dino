@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "subject": "omnibox-routing",
+  "fixtureSearchTemplate": "https://duckduckgo.com/?q={query}",
+  "vectors": [
+    {"name": "bare host defaults to TLS", "input": "example.com", "expected": {"action": "navigate", "uri": "https://example.com/"}},
+    {"name": "surrounding whitespace is trimmed", "input": "  example.com/docs  ", "expected": {"action": "navigate", "uri": "https://example.com/docs"}},
+    {"name": "explicit TLS URL is retained", "input": "https://Example.COM/a?b=1#top", "expected": {"action": "navigate", "uri": "https://example.com/a?b=1#top"}},
+    {"name": "explicit HTTP remains HTTP", "input": "http://example.com/", "expected": {"action": "navigate", "uri": "http://example.com/"}},
+    {"name": "loopback with port uses HTTP", "input": "localhost:8080/status", "expected": {"action": "navigate", "uri": "http://localhost:8080/status"}},
+    {"name": "IPv4 literal uses HTTP", "input": "192.168.1.20:3000", "expected": {"action": "navigate", "uri": "http://192.168.1.20:3000/"}},
+    {"name": "bracketed IPv6 loopback uses HTTP", "input": "[::1]:8080", "expected": {"action": "navigate", "uri": "http://[::1]:8080/"}},
+    {"name": "internationalized host becomes ASCII", "input": "bücher.example", "expected": {"action": "navigate", "uri": "https://xn--bcher-kva.example/"}},
+    {"name": "words become encoded search", "input": "feathered dinosaurs", "expected": {"action": "search", "query": "feathered dinosaurs", "uri": "https://duckduckgo.com/?q=feathered%20dinosaurs"}},
+    {"name": "single label becomes search", "input": "dinosaurs", "expected": {"action": "search", "query": "dinosaurs", "uri": "https://duckduckgo.com/?q=dinosaurs"}},
+    {"name": "javascript scheme is rejected", "input": "javascript:alert(1)", "expected": {"action": "reject", "reason": "blocked-scheme"}},
+    {"name": "data scheme is rejected", "input": "data:text/html,hello", "expected": {"action": "reject", "reason": "blocked-scheme"}},
+    {"name": "file scheme is rejected", "input": "file:///etc/passwd", "expected": {"action": "reject", "reason": "blocked-scheme"}},
+    {"name": "unsupported explicit scheme is rejected", "input": "gopher://example.com", "expected": {"action": "reject", "reason": "unsupported-scheme"}},
+    {"name": "control character is rejected", "input": "exa\u0000mple.com", "expected": {"action": "reject", "reason": "control-character"}},
+    {"name": "empty input is rejected", "input": "   ", "expected": {"action": "reject", "reason": "empty"}}
+  ]
+}

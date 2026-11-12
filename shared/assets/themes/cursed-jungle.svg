@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54" width="96" height="54" shape-rendering="crispEdges" role="img" aria-labelledby="jungle-title jungle-desc">
+<title id="jungle-title">Cursed Jungle</title><desc id="jungle-desc">A dense emerald jungle with hooked vines, giant leaves, glowing eyes, and dark water.</desc>
+<rect fill="#071B16" x="0" y="0" width="96" height="54"/><rect fill="#10352A" x="0" y="36" width="96" height="18"/>
+<polygon fill="#1E5A3E" points="0,8 15,2 10,17 24,10 20,27 0,23"/><polygon fill="#2F784A" points="96,5 79,1 84,17 68,9 75,26 96,22"/>
+<rect fill="#315D36" x="18" y="0" width="4" height="32"/><polygon fill="#4B8542" points="20,13 8,9 14,20"/><polygon fill="#4B8542" points="20,22 33,15 27,27"/>
+<rect fill="#244C32" x="59" y="0" width="3" height="26"/><rect fill="#244C32" x="61" y="23" width="13" height="3"/><rect fill="#244C32" x="71" y="23" width="3" height="11"/>
+<polygon fill="#28643D" points="0,40 19,26 31,40"/><polygon fill="#36794A" points="25,41 44,24 55,42"/><polygon fill="#24583B" points="53,41 74,27 84,42"/><polygon fill="#347249" points="73,42 91,25 96,34 96,48"/>
+<rect fill="#D6EF62" x="43" y="18" width="4" height="3"/><rect fill="#D6EF62" x="51" y="18" width="4" height="3"/><rect fill="#0B2922" x="0" y="47" width="96" height="7"/><rect fill="#3A7660" x="8" y="49" width="29" height="2"/><rect fill="#3A7660" x="58" y="50" width="24" height="2"/>
+</svg>

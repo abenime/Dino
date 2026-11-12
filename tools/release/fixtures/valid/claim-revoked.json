@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "claim-record",
+  "claimId": "android-prototype-status",
+  "candidateId": "dino-0.1.0-android",
+  "platform": "android",
+  "destination": "synthetic-demo-script",
+  "statement": "Android behavior is represented by a synthetic prototype record.",
+  "classification": "prototype",
+  "status": "revoked",
+  "reviewer": "release-reviewer",
+  "reviewedAt": "2026-11-12T08:05:00.000Z",
+  "expiresAt": null,
+  "evidenceSha256": [],
+  "revocation": {
+    "revokedAt": "2026-11-12T09:05:00.000Z",
+    "reason": "Synthetic metadata revision replaced the original wording.",
+    "replacementClaimId": "android-prototype-status-v2"
+  },
+  "limitations": ["Synthetic fixture only."]
+}

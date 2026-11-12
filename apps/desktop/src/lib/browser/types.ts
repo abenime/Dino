@@ -1,0 +1,134 @@
+import type { SharedDinosaurId, SharedThemeId } from '../generated/shared-contracts';
+
+export const LOCAL_NEW_TAB_URL = 'dino://newtab';
+export const LOCAL_OFFLINE_URL = 'dino://offline';
+
+export type ThemeId = SharedThemeId;
+export type DinoId = SharedDinosaurId;
+export type SearchEngineId = 'duckduckgo' | 'brave' | 'bing';
+export type TabLifecycle = 'active' | 'background' | 'sleeping' | 'discarded';
+export type PanelId = 'bookmarks' | 'history' | 'downloads' | 'settings' | null;
+export type DownloadStatus = 'pending' | 'awaiting-confirmation' | 'downloading' | 'complete' | 'cancelled' | 'failed';
+export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications' | 'clipboard' | 'midi';
+export type PermissionDecision = 'allow-once' | 'deny';
+
+export interface BrowserTab {
+  id: string;
+  title: string;
+  url: string;
+  displayUrl: string;
+  favicon?: string;
+  isPrivate: boolean;
+  isPinned: boolean;
+  loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  lifecycle: TabLifecycle;
+  createdAt: number;
+  lastActiveAt: number;
+  lastBackgroundedAt?: number;
+  zoom: number;
+  blockedCount: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  title: string;
+  url: string;
+  visitedAt: number;
+}
+
+export interface Bookmark {
+  id: string;
+  title: string;
+  url: string;
+  createdAt: number;
+}
+
+export interface DownloadRecord {
+  id: string;
+  tabId: string;
+  url: string;
+  fileName: string;
+  isPrivate: boolean;
+  destination?: string;
+  status: DownloadStatus;
+  receivedBytes: number;
+  totalBytes?: number;
+  createdAt: number;
+  error?: string;
+}
+
+export interface PermissionRequest {
+  id: string;
+  tabId: string;
+  origin: string;
+  kind: PermissionKind;
+  requestedAt: number;
+}
+
+export interface BrowserSettings {
+  themeId: ThemeId;
+  dinoId: DinoId;
+  searchEngine: SearchEngineId;
+  homepage: string;
+  reducedMotion: boolean;
+  muted: boolean;
+  blockingEnabled: boolean;
+  sleepAfterMinutes: number;
+  restoreSession: boolean;
+  showFavorites: boolean;
+}
+
+export interface SplitState {
+  enabled: boolean;
+  secondaryTabId: string | null;
+  ratio: number;
+}
+
+export interface BrowserSnapshot {
+  schemaVersion: 2;
+  onboardingComplete: boolean;
+  settings: BrowserSettings;
+  tabs: BrowserTab[];
+  activeTabId: string;
+  bookmarks: Bookmark[];
+  history: HistoryEntry[];
+  downloads: DownloadRecord[];
+  split: SplitState;
+}
+
+export interface BrowserState extends BrowserSnapshot {
+  hydrated: boolean;
+  panel: PanelId;
+  paletteOpen: boolean;
+  permissionRequest: PermissionRequest | null;
+  statusMessage: string;
+  replayNonce: number;
+}
+
+export interface ViewportRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scaleFactor?: number;
+}
+
+export interface WebviewGeometry {
+  tabId: string;
+  rect: ViewportRect;
+  visible: boolean;
+}
+
+export type BrowserEvent =
+  | { type: 'navigation-started'; tabId: string; url: string }
+  | { type: 'navigation-completed'; tabId: string; url: string; title?: string }
+  | { type: 'navigation-failed'; tabId: string; url: string; reason: string }
+  | { type: 'title-changed'; tabId: string; title: string }
+  | { type: 'permission-requested'; request: PermissionRequest }
+  | { type: 'download-created'; download: DownloadRecord }
+  | { type: 'download-progress'; downloadId: string; receivedBytes: number; totalBytes?: number }
+  | { type: 'download-updated'; downloadId: string; status: 'downloading' | 'complete' | 'failed'; error?: string }
+  | { type: 'blocked'; tabId: string; count: number }
+  | { type: 'renderer-failed'; tabId: string; reason: string };

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "gate-result",
+  "gateId": "windows-performance",
+  "candidateId": "dino-0.1.0-foundation",
+  "platform": "windows",
+  "category": "performance",
+  "command": ["benchmark-runner", "startup"],
+  "startedAt": "2026-11-12T08:03:00.000Z",
+  "finishedAt": "2026-11-12T08:03:05.000Z",
+  "durationMs": 5000,
+  "outcome": "waived",
+  "exitCode": 1,
+  "waiver": {
+    "waiverId": "perf-waiver-1",
+    "owner": "release-owner",
+    "approvedBy": "release-reviewer",
+    "reason": "Synthetic bounded waiver used only to exercise validator behavior.",
+    "issue": "https://example.invalid/issues/1",
+    "expiresAt": "2026-12-12T08:03:05.000Z"
+  },
+  "limitation": "Synthetic fixture; this is not product performance evidence.",
+  "evidence": []
+}

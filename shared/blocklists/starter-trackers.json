@@ -1,0 +1,29 @@
+{
+  "$schema": "./starter-trackers.schema.json",
+  "schemaVersion": 1,
+  "title": "Dino conservative tracker starter set",
+  "license": "MIT",
+  "selection": "independent-manual-compilation",
+  "reviewedOn": "2026-11-12",
+  "matching": "canonical-host-equals-or-subdomain",
+  "entries": [
+    {"domain": "adnxs.com", "category": "advertising", "includeSubdomains": true, "rationale": "Dedicated advertising exchange endpoints."},
+    {"domain": "adsrvr.org", "category": "advertising", "includeSubdomains": true, "rationale": "Dedicated advertising delivery and measurement endpoints."},
+    {"domain": "amazon-adsystem.com", "category": "advertising", "includeSubdomains": true, "rationale": "Dedicated advertising-system endpoints."},
+    {"domain": "app-measurement.com", "category": "analytics", "includeSubdomains": true, "rationale": "Dedicated application measurement endpoints."},
+    {"domain": "criteo.com", "category": "advertising", "includeSubdomains": true, "rationale": "Advertising and retargeting endpoints; compatibility must be monitored."},
+    {"domain": "criteo.net", "category": "advertising", "includeSubdomains": true, "rationale": "Advertising delivery endpoints."},
+    {"domain": "doubleclick.net", "category": "advertising", "includeSubdomains": true, "rationale": "Dedicated advertising delivery and measurement endpoints."},
+    {"domain": "google-analytics.com", "category": "analytics", "includeSubdomains": true, "rationale": "Dedicated web analytics collection endpoints."},
+    {"domain": "googlesyndication.com", "category": "advertising", "includeSubdomains": true, "rationale": "Dedicated advertising syndication endpoints."},
+    {"domain": "hotjar.com", "category": "session-replay", "includeSubdomains": true, "rationale": "Behavior analytics and session-replay endpoints."},
+    {"domain": "mathtag.com", "category": "advertising", "includeSubdomains": true, "rationale": "Advertising measurement endpoints."},
+    {"domain": "moatads.com", "category": "measurement", "includeSubdomains": true, "rationale": "Advertising viewability and measurement endpoints."},
+    {"domain": "outbrain.com", "category": "content-recommendation", "includeSubdomains": true, "rationale": "Sponsored content recommendation and measurement endpoints."},
+    {"domain": "quantserve.com", "category": "measurement", "includeSubdomains": true, "rationale": "Audience measurement endpoints."},
+    {"domain": "scorecardresearch.com", "category": "measurement", "includeSubdomains": true, "rationale": "Audience measurement endpoints."},
+    {"domain": "taboola.com", "category": "content-recommendation", "includeSubdomains": true, "rationale": "Sponsored content recommendation and measurement endpoints."},
+    {"domain": "yieldmanager.com", "category": "advertising", "includeSubdomains": true, "rationale": "Advertising exchange endpoints."},
+    {"domain": "zedo.com", "category": "advertising", "includeSubdomains": true, "rationale": "Advertising serving and measurement endpoints."}
+  ]
+}

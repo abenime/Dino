@@ -1,0 +1,66 @@
+# Dino Android Browser
+
+Dino is a Kotlin and Jetpack Compose Android browser shell around Android System WebView. It targets Android 9 and newer (`minSdk 28`) and builds one universal APK with no ABI or density splits.
+
+Dino is an independent project and is not affiliated with or endorsed by Google or Chrome. Its artwork and interaction design are original.
+
+## First-run experience
+
+The first launch starts an original Canvas runner immediately. The browser is warmed only after the first game frame. Reaching score 100 starts the awakening transition. Dino records onboarding completion only after the browser shell has been laid out and a browser frame has been presented. A **Skip awakening** control appears after three collisions or 60 seconds of active, resumed gameplay. The transition respects Dino's reduced-motion setting and the system animator setting; awakening haptics can be muted. Settings can replay the experience without clearing prior completion.
+
+## Browser features
+
+- Shared-vector-tested URL/search routing with explicit blocked-scheme rejection and canonical localhost, IP, IPv6, and IDN handling
+- Back, forward, reload/stop, progress, controlled local new-tab and offline pages
+- Up to 20 tab records and an LRU cap of three live WebViews; inactive views are paused and low-memory callbacks evict background views
+- Room-backed local bookmarks and a bounded 2,000-entry history
+- Separate private activity in the `:private` process with a WebView data-directory suffix, no Room/DataStore container, screenshots blocked, startup cleanup barrier, and a cleanup-required marker
+- AndroidX WebKit asset loading, Safe Browsing, TLS-error cancellation, no mixed content, no file/content access, and no third-party cookies
+- Immutable in-memory tracker matcher generated from the canonical shared starter policy
+- User-confirmed camera, microphone, and location requests bound to the active tab, WebView owner, origin, and document generation
+- System file chooser and DownloadManager operations invalidated when their owning document becomes stale
+- Find in page, per-tab desktop mode and text zoom, share/copy/open externally, and category-based data clearing
+- Five canonical shared themes and eight canonical shared dinosaur identities
+
+Private browsing avoids Dino-managed durable history. It does not claim network anonymity. Downloads, copied links, shared links, and external apps intentionally leave private browsing. Dino requests WebView-profile cleanup during startup and normal close; Android may terminate a process without running close callbacks, so the next private-process startup repeats cleanup before creating a browsing WebView.
+
+## Shared-contract generation
+
+Gradle runs `generateSharedContracts` before Android resource processing and Kotlin compilation. The task validates the repository's versioned shared JSON and passive SVG inputs, copies their bytes into `app/build/generated/shared-contracts`, generates immutable last-known-good source data, and places all shared golden vectors in generated test resources. The task never writes to `shared/`.
+
+Runtime loaders enforce schema version, byte, string, path, color, enum, reference, and collection bounds. Unsupported or malformed bundled resources select the generated safe fallback and emit a category-only diagnostic.
+
+## Build
+
+The checked-in `app/gradle.lockfile` pins the resolved app graph. Install Java 17 or newer and an Android SDK containing compile SDK 36.1 and Build Tools 36.1.0. Point an untracked `local.properties` at your SDK, for example:
+
+```properties
+sdk.dir=/path/to/Android/Sdk
+```
+
+From the repository root, keep Gradle's cache within the Android project when reproducing the strict workspace setup:
+
+```bash
+cd apps/android
+GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+```
+
+Debug universal APK:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Release creates an unsigned, optimized universal APK unless signing configuration is supplied externally:
+
+```bash
+GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon lintRelease assembleRelease
+```
+
+## Tests
+
+Local JUnit suites execute every shared omnibox, tracker, and awakening golden vector. They also cover malformed and unsupported contracts, safe fallback selection, canonical local-page origin checks, blocked-count concurrency, request-token identity, navigation denial and bounds, runner unlock/skip rules, and bounded tab behavior. The Gradle generator has Node tests for passive-SVG rejection.
+
+## Validation still requiring a device
+
+System WebView rendering, site-permission dialogs, file chooser results, DownloadManager destinations on Android 9, process/profile isolation after forced process death, renderer recovery, network-loss handling, accessibility/TalkBack, and release performance require emulator or physical-device checks. Final lifecycle and performance validation should include a low-memory Android 9 device and declared release-test hardware.

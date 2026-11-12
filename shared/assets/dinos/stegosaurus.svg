@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" width="64" height="40" shape-rendering="crispEdges" role="img" aria-labelledby="stegosaurus-title stegosaurus-desc">
+<title id="stegosaurus-title">Pixel Stegosaurus</title><desc id="stegosaurus-desc">A mossy stegosaurus with a low body, tall amber back plates, and a spiked tail.</desc>
+<polygon fill="#D18A3D" points="17,17 21,6 27,17"/><polygon fill="#E2A94F" points="25,15 31,3 36,16"/><polygon fill="#D18A3D" points="34,16 40,6 45,18"/><polygon fill="#B86C35" points="42,18 48,10 51,21"/>
+<polygon fill="#31543A" points="3,22 18,16 46,18 55,23 51,31 15,31"/><rect fill="#4E7A4E" x="14" y="18" width="35" height="13"/><rect fill="#6A9860" x="23" y="20" width="17" height="4"/>
+<polygon fill="#31543A" points="5,21 1,15 3,24 1,29 10,26"/><polygon fill="#E7C873" points="3,20 1,14 6,19"/><polygon fill="#E7C873" points="4,25 1,31 9,26"/>
+<rect fill="#31543A" x="16" y="28" width="6" height="9"/><rect fill="#31543A" x="39" y="28" width="6" height="9"/><rect fill="#1E3425" x="13" y="35" width="12" height="3"/><rect fill="#1E3425" x="37" y="35" width="12" height="3"/>
+<rect fill="#4E7A4E" x="48" y="22" width="11" height="7"/><rect fill="#101A13" x="55" y="23" width="2" height="2"/>
+</svg>

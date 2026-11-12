@@ -1,0 +1,91 @@
+package dev.dino.browser.game
+
+import kotlin.math.max
+import kotlin.math.min
+
+enum class RunnerPhase { RUNNING, HIT, UNLOCKED }
+
+data class RunnerState(
+    val score: Float = 0f,
+    val deaths: Int = 0,
+    val activeSeconds: Float = 0f,
+    val dinoHeight: Float = 0f,
+    val verticalVelocity: Float = 0f,
+    val obstacleX: Float = 1.05f,
+    val phase: RunnerPhase = RunnerPhase.RUNNING,
+    val hitSecondsRemaining: Float = 0f,
+) {
+    val displayedScore: Int get() = min(100, score.toInt())
+    val canSkip: Boolean get() = deaths >= 3 || activeSeconds >= 60f
+}
+
+object RunnerGame {
+    const val UNLOCK_SCORE = 100f
+    private const val SCORE_PER_SECOND = 4f
+    private const val GRAVITY = 3.2f
+    private const val JUMP_VELOCITY = 1.28f
+    private const val OBSTACLE_SPEED = 0.42f
+    private const val HIT_DURATION = 0.7f
+
+    fun tick(current: RunnerState, elapsedSeconds: Float): RunnerState {
+        if (current.phase == RunnerPhase.UNLOCKED) return current
+        val dt = elapsedSeconds.coerceIn(0f, 0.05f)
+        if (dt == 0f) return current
+
+        val activeTime = current.activeSeconds + dt
+        if (current.phase == RunnerPhase.HIT) {
+            val remaining = current.hitSecondsRemaining - dt
+            return if (remaining <= 0f) {
+                current.copy(
+                    activeSeconds = activeTime,
+                    dinoHeight = 0f,
+                    verticalVelocity = 0f,
+                    obstacleX = 1.05f,
+                    phase = RunnerPhase.RUNNING,
+                    hitSecondsRemaining = 0f,
+                )
+            } else current.copy(activeSeconds = activeTime, hitSecondsRemaining = remaining)
+        }
+
+        var velocity = current.verticalVelocity - GRAVITY * dt
+        var height = current.dinoHeight + velocity * dt
+        if (height <= 0f) {
+            height = 0f
+            velocity = 0f
+        }
+
+        var obstacle = current.obstacleX - OBSTACLE_SPEED * dt
+        if (obstacle < -0.12f) obstacle = 1.05f
+
+        val collides = obstacle in 0.12f..0.29f && height < 0.16f
+        if (collides) {
+            return current.copy(
+                activeSeconds = activeTime,
+                deaths = current.deaths + 1,
+                dinoHeight = height,
+                verticalVelocity = velocity,
+                obstacleX = obstacle,
+                phase = RunnerPhase.HIT,
+                hitSecondsRemaining = HIT_DURATION,
+            )
+        }
+
+        val score = min(UNLOCK_SCORE, current.score + SCORE_PER_SECOND * dt)
+        return current.copy(
+            score = score,
+            activeSeconds = activeTime,
+            dinoHeight = max(0f, height),
+            verticalVelocity = velocity,
+            obstacleX = obstacle,
+            phase = if (score >= UNLOCK_SCORE) RunnerPhase.UNLOCKED else RunnerPhase.RUNNING,
+        )
+    }
+
+    fun jump(current: RunnerState): RunnerState {
+        if (current.phase != RunnerPhase.RUNNING || current.dinoHeight > 0.025f) return current
+        return current.copy(verticalVelocity = JUMP_VELOCITY)
+    }
+
+    fun skip(current: RunnerState): RunnerState =
+        if (current.canSkip) current.copy(phase = RunnerPhase.UNLOCKED) else current
+}

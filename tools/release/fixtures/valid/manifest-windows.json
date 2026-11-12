@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "candidate-manifest",
+  "candidateId": "dino-0.1.0-foundation",
+  "projectVersion": "0.1.0",
+  "generatedAt": "2026-11-12T08:00:00.000Z",
+  "configuration": "release-verification",
+  "scope": "windows",
+  "source": {
+    "revision": "0123456789abcdef0123456789abcdef01234567",
+    "tag": "v0.1.0",
+    "clean": true
+  },
+  "treeSha256": "7084c5f0d81a8e6a0f94c0c7784c707498d35d574ada498ee108cd90a2ec1f63",
+  "sharedTreeSha256": "8d74dd62bc14491c63b967224a278303960ade7459213efae12a96c735689b70",
+  "files": [
+    {"path": "package-lock.json", "bytes": 318, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"path": "shared/themes/themes.json", "bytes": 4096, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "lockInputs": [
+    {"path": "package-lock.json", "required": true, "present": true, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"path": "apps/desktop/src-tauri/Cargo.lock", "required": true, "present": false, "sha256": null}
+  ],
+  "limitations": ["Synthetic fixture: the desktop Cargo lock is intentionally represented as missing."]
+}

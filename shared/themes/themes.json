@@ -1,0 +1,118 @@
+{
+  "$schema": "./themes.schema.json",
+  "schemaVersion": 1,
+  "license": "MIT",
+  "defaultThemeId": "haunted-graveyard",
+  "themes": [
+    {
+      "id": "haunted-graveyard",
+      "displayName": "Haunted Graveyard",
+      "asset": "shared/assets/themes/haunted-graveyard.svg",
+      "featuredDinosaurIds": ["tyrannosaurus", "triceratops"],
+      "palette": {
+        "background": "#100D1C",
+        "surface": "#25203B",
+        "surfaceRaised": "#3A3154",
+        "primary": "#DED6A0",
+        "secondary": "#8C8299",
+        "accent": "#FFD866",
+        "text": "#F6F1FF",
+        "textMuted": "#C6BDD5",
+        "danger": "#EF6A7C",
+        "focus": "#FFE08A"
+      },
+      "awakeningEffect": "grave-rise",
+      "normalBrowsingAnimated": false
+    },
+    {
+      "id": "cursed-jungle",
+      "displayName": "Cursed Jungle",
+      "asset": "shared/assets/themes/cursed-jungle.svg",
+      "featuredDinosaurIds": ["velociraptor", "parasaurolophus"],
+      "palette": {
+        "background": "#071B16",
+        "surface": "#10352A",
+        "surfaceRaised": "#1E5A3E",
+        "primary": "#54B96B",
+        "secondary": "#3A7660",
+        "accent": "#D6EF62",
+        "text": "#F0FFE9",
+        "textMuted": "#B8D7BC",
+        "danger": "#FF786D",
+        "focus": "#E7FF80"
+      },
+      "awakeningEffect": "vine-snap",
+      "normalBrowsingAnimated": false
+    },
+    {
+      "id": "meteor-wasteland",
+      "displayName": "Meteor Wasteland",
+      "asset": "shared/assets/themes/meteor-wasteland.svg",
+      "featuredDinosaurIds": ["ankylosaurus", "spinosaurus"],
+      "palette": {
+        "background": "#2A1016",
+        "surface": "#4B1D23",
+        "surfaceRaised": "#6C2630",
+        "primary": "#F2A33A",
+        "secondary": "#B84A35",
+        "accent": "#FFE18A",
+        "text": "#FFF4E3",
+        "textMuted": "#E6B9A7",
+        "danger": "#FF665C",
+        "focus": "#FFD05A"
+      },
+      "awakeningEffect": "impact-flash",
+      "normalBrowsingAnimated": false
+    },
+    {
+      "id": "fossil-laboratory",
+      "displayName": "Fossil Laboratory",
+      "asset": "shared/assets/themes/fossil-laboratory.svg",
+      "featuredDinosaurIds": ["stegosaurus", "brachiosaurus"],
+      "palette": {
+        "background": "#0A2028",
+        "surface": "#123844",
+        "surfaceRaised": "#1D4E5B",
+        "primary": "#54C69A",
+        "secondary": "#4C8794",
+        "accent": "#F1BB4D",
+        "text": "#EAFBF4",
+        "textMuted": "#B5D7D1",
+        "danger": "#F36A72",
+        "focus": "#8FEAC5"
+      },
+      "awakeningEffect": "specimen-breach",
+      "normalBrowsingAnimated": false
+    },
+    {
+      "id": "midnight-museum",
+      "displayName": "Midnight Museum",
+      "asset": "shared/assets/themes/midnight-museum.svg",
+      "featuredDinosaurIds": ["tyrannosaurus", "parasaurolophus"],
+      "palette": {
+        "background": "#090E21",
+        "surface": "#222A46",
+        "surfaceRaised": "#303A5C",
+        "primary": "#D8D1B4",
+        "secondary": "#79809A",
+        "accent": "#B684E6",
+        "text": "#F5F2FF",
+        "textMuted": "#C3C5D6",
+        "danger": "#F2738A",
+        "focus": "#D5AAFF"
+      },
+      "awakeningEffect": "exhibit-blackout",
+      "normalBrowsingAnimated": false
+    }
+  ],
+  "dinosaurs": [
+    {"id": "tyrannosaurus", "displayName": "Tyrannosaurus", "asset": "shared/assets/dinos/tyrannosaurus.svg"},
+    {"id": "triceratops", "displayName": "Triceratops", "asset": "shared/assets/dinos/triceratops.svg"},
+    {"id": "velociraptor", "displayName": "Velociraptor", "asset": "shared/assets/dinos/velociraptor.svg"},
+    {"id": "stegosaurus", "displayName": "Stegosaurus", "asset": "shared/assets/dinos/stegosaurus.svg"},
+    {"id": "ankylosaurus", "displayName": "Ankylosaurus", "asset": "shared/assets/dinos/ankylosaurus.svg"},
+    {"id": "spinosaurus", "displayName": "Spinosaurus", "asset": "shared/assets/dinos/spinosaurus.svg"},
+    {"id": "parasaurolophus", "displayName": "Parasaurolophus", "asset": "shared/assets/dinos/parasaurolophus.svg"},
+    {"id": "brachiosaurus", "displayName": "Brachiosaurus", "asset": "shared/assets/dinos/brachiosaurus.svg"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "dino-shared-foundation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared contracts, artwork, validation, and product specifications for Dino.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check:contracts": "node tools/validate-assets.mjs",
+    "check:assets": "npm run check:contracts",
+    "check:specs": "node tools/validate-specs.mjs",
+    "check:release-fixtures": "node tools/release/validate-fixtures.mjs",
+    "test": "node --test tools/test/*.test.mjs",
+    "test:release": "node --test tools/test/release-tool.test.mjs",
+    "release:inventory": "node tools/release/generate-inventory.mjs",
+    "verify:release": "node tools/release/verify.mjs",
+    "check": "npm run check:contracts && npm run check:specs && npm run check:release-fixtures && npm test"
+  }
+}

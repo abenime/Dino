@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "claim-record",
+  "claimId": "windows-startup-p95",
+  "candidateId": "dino-0.1.0-foundation",
+  "platform": "windows",
+  "destination": "synthetic-submission-copy",
+  "statement": "Synthetic startup claim used only to validate the record shape.",
+  "classification": "measured",
+  "status": "active",
+  "reviewer": "release-reviewer",
+  "reviewedAt": "2026-11-12T08:05:00.000Z",
+  "expiresAt": "2026-12-12T08:05:00.000Z",
+  "evidenceSha256": ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+  "revocation": null,
+  "limitations": ["Synthetic fixture only; it is not a product claim."]
+}

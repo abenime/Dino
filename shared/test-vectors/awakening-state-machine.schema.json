@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dino awakening state-machine golden vectors",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "subject", "initialState", "states", "vectors"],
+  "properties": {
+    "$schema": {"type": "string", "maxLength": 256},
+    "schemaVersion": {"const": 1},
+    "subject": {"const": "first-launch-awakening-state-machine"},
+    "initialState": {"const": "game"},
+    "states": {"const": ["game", "transformation", "browser"]},
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "from", "event", "expected"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 120},
+          "from": {"$ref": "#/$defs/state"},
+          "event": {
+            "oneOf": [
+              {"$ref": "#/$defs/scoreEvent"},
+              {"$ref": "#/$defs/launchEvent"},
+              {"$ref": "#/$defs/transitionCompletedEvent"},
+              {"$ref": "#/$defs/transitionFailedEvent"},
+              {"$ref": "#/$defs/replayEvent"},
+              {"$ref": "#/$defs/suspendedEvent"}
+            ]
+          },
+          "expected": {
+            "oneOf": [
+              {"$ref": "#/$defs/baseResult"},
+              {"$ref": "#/$defs/reducedMotionResult"},
+              {"$ref": "#/$defs/replayResult"}
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "state": {"enum": ["game", "transformation", "browser"]},
+    "scoreEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "score"],
+      "properties": {
+        "type": {"const": "score-changed"},
+        "score": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "reducedMotion": {"type": "boolean"}
+      }
+    },
+    "launchEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "onboardingComplete"],
+      "properties": {
+        "type": {"const": "launch"},
+        "onboardingComplete": {"type": "boolean"}
+      }
+    },
+    "transitionCompletedEvent": {"$ref": "#/$defs/transitionCompletedEventShape"},
+    "transitionCompletedEventShape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {"type": {"const": "transition-completed"}}
+    },
+    "transitionFailedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {"type": {"const": "transition-failed"}}
+    },
+    "replayEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {"type": {"const": "replay-requested"}}
+    },
+    "suspendedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {"type": {"const": "suspended"}}
+    },
+    "baseResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "persistOnboardingComplete"],
+      "properties": {
+        "state": {"$ref": "#/$defs/state"},
+        "persistOnboardingComplete": {"type": "boolean"}
+      }
+    },
+    "reducedMotionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "persistOnboardingComplete", "visual"],
+      "properties": {
+        "state": {"const": "transformation"},
+        "persistOnboardingComplete": {"const": false},
+        "visual": {"const": "short-crossfade"}
+      }
+    },
+    "replayResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "persistOnboardingComplete", "retainExistingCompletion"],
+      "properties": {
+        "state": {"const": "game"},
+        "persistOnboardingComplete": {"const": false},
+        "retainExistingCompletion": {"const": true}
+      }
+    }
+  }
+}

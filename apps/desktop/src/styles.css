@@ -1,0 +1,43 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  color-scheme: dark;
+  --display: 'Segoe UI', system-ui, sans-serif;
+  --pixel: 'Cascadia Mono', 'Consolas', monospace;
+  --void: #100D1C;
+  --surface: #25203B;
+  --raised: #3A3154;
+  --primary: #DED6A0;
+  --secondary: #8C8299;
+  --ink: #F6F1FF;
+  --muted: #C6BDD5;
+  --accent: #FFD866;
+  --accent2: #8C8299;
+  --danger: #EF6A7C;
+  --focus: #FFE08A;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { min-width: 720px; min-height: 520px; background: #08090d; color: var(--ink); }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.primary { border: 1px solid var(--accent); background: var(--accent); color: var(--void); font-weight: 700; }
+button.primary:hover { filter: brightness(1.08); }
+button.secondary { border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent); background: var(--raised); color: var(--ink); }
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { border: 3px solid var(--surface); background: color-mix(in srgb, var(--muted) 36%, var(--surface)); }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.app-theme { width: 100%; height: 100%; background: var(--void); color: var(--ink); }
+.loading-shell { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 11px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 9%, transparent), transparent 32%), var(--void); }
+.loading-mark { width: 64px; height: 64px; display: grid; place-items: center; background: var(--accent); color: var(--void); font: 700 30px/1 var(--pixel); clip-path: polygon(0 0,100% 0,100% 72%,72% 72%,72% 100%,0 100%); }
+.loading-shell strong { font: 700 19px/1 var(--pixel); letter-spacing: .22em; }
+.loading-shell small { color: var(--muted); font: 700 7px/1 var(--pixel); letter-spacing: .18em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

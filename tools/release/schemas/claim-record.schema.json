@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dino.invalid/schemas/release/claim-record.v1.schema.json",
+  "title": "Dino release claim record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "claimId", "candidateId", "platform", "destination", "statement", "classification", "status", "reviewer", "reviewedAt", "expiresAt", "evidenceSha256", "revocation", "limitations"],
+  "properties": {
+    "$schema": {"type": "string", "maxLength": 256},
+    "schemaVersion": {"const": 1},
+    "kind": {"const": "claim-record"},
+    "claimId": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "candidateId": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "platform": {"enum": ["windows", "android", "cross-platform"]},
+    "destination": {"type": "string", "minLength": 1, "maxLength": 256},
+    "statement": {"type": "string", "minLength": 1, "maxLength": 500},
+    "classification": {"enum": ["architecture", "implemented", "measured", "prototype", "target"]},
+    "status": {"enum": ["active", "revoked"]},
+    "reviewer": {"type": "string", "minLength": 1, "maxLength": 120},
+    "reviewedAt": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "expiresAt": {"type": ["string", "null"], "format": "date-time", "pattern": "Z$"},
+    "evidenceSha256": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    },
+    "revocation": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/revocation"}]},
+    "limitations": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 500}
+    }
+  },
+  "$defs": {
+    "revocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revokedAt", "reason", "replacementClaimId"],
+      "properties": {
+        "revokedAt": {"type": "string", "format": "date-time", "pattern": "Z$"},
+        "reason": {"type": "string", "minLength": 12, "maxLength": 500},
+        "replacementClaimId": {"type": ["string", "null"], "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9.-]*$"}
+      }
+    }
+  }
+}

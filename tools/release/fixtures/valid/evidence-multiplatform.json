@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "evidence-bundle",
+  "candidateId": "dino-0.1.0-foundation",
+  "generatedAt": "2026-11-12T08:04:00.000Z",
+  "scope": "all",
+  "metadataRevision": 1,
+  "supersedes": null,
+  "manifest": {"path": "manifest.json", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+  "gateRecords": [
+    {"gateId": "root-validation", "platform": "root", "outcome": "pass", "path": "gates/root-validation.json", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"gateId": "windows-performance", "platform": "windows", "outcome": "waived", "path": "gates/windows-performance.json", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"gateId": "android-unit-tests", "platform": "android", "outcome": "pass", "path": "gates/android-unit-tests.json", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "artifacts": [],
+  "overallOutcome": "incomplete",
+  "limitations": ["Synthetic multi-platform fixture; this record is not release evidence."]
+}

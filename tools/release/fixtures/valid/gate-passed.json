@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "gate-result",
+  "gateId": "root-validation",
+  "candidateId": "dino-0.1.0-foundation",
+  "platform": "root",
+  "category": "foundation",
+  "command": ["npm", "run", "check"],
+  "startedAt": "2026-11-12T08:01:00.000Z",
+  "finishedAt": "2026-11-12T08:01:01.000Z",
+  "durationMs": 1000,
+  "outcome": "pass",
+  "exitCode": 0,
+  "waiver": null,
+  "limitation": null,
+  "evidence": []
+}

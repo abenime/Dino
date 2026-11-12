@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate foundation after task",
+      "trigger": "PostTaskExec",
+      "description": "Runs all dependency-free foundation checks after a spec task and never formats, deletes, commits, signs, or publishes.",
+      "action": {
+        "type": "command",
+        "command": "npm run check --silent"
+      },
+      "timeout": 120
+    }
+  ]
+}

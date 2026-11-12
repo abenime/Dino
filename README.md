@@ -1,0 +1,147 @@
+# Dino
+
+Dino is a Windows-first browser shell with an Android companion. A short original pixel runner unlocks the browser on first launch, then reveals direct, readable browser controls. Dino uses maintained platform web engines instead of shipping a custom engine: Microsoft WebView2 on Windows and Android System WebView on Android.
+
+Dino's artwork and game are original. The project is not affiliated with or endorsed by Google or the Chrome Dino game.
+
+## Repository status
+
+Two app-local implementations now live alongside this shared foundation:
+
+- [`apps/desktop`](apps/desktop/README.md) is the Windows reference shell built with Svelte 5, TypeScript, Tauri 2, Rust, and separate WebView2-backed child webviews for remote pages.
+- [`apps/android`](apps/android/README.md) is the Kotlin/Jetpack Compose companion around Android System WebView.
+
+Both app build pipelines validate and copy the canonical root contracts without rewriting `shared/`, and both unit suites execute all shared vectors. The Windows native layer now has a committed lockfile, compiles and passes strict lint for the Windows target, links its test executables, and produces an unsigned NSIS/portable candidate. Android passes locked unit, lint, debug, and unsigned-release builds. These checks do not establish real WebView behavior, clean-device installation, accessibility, private-profile cleanup, signing, or release performance; those gates remain explicitly unchecked.
+
+## Product principles
+
+- **Windows first:** prove the complete game-to-browser flow and browser fundamentals in the Tauri/WebView2 client before claiming cross-platform parity.
+- **Trusted shell, maintained engine:** keep privileged desktop commands in the trusted local Tauri shell, remote pages in unprivileged child webviews, Android chrome in Compose, and web content in the platform engine.
+- **Fast by measurement:** effects stop after the awakening transition; release builds have explicit startup, navigation, tab, memory, and frame-time budgets.
+- **Safe defaults:** reject certificate errors, restrict dangerous schemes, mediate site permissions, and keep telemetry off unless a user explicitly opts in.
+- **Honest privacy:** private browsing avoids durable app-managed history, but documentation does not claim anonymity or unverified engine-storage guarantees.
+- **Shared target behavior:** JSON contracts, golden vectors, SVG artwork, and policy data define cross-platform behavior. Each platform keeps its own lifecycle and UI implementation.
+
+## Architecture
+
+```text
+shared/ contracts and original assets
+              |
+       validated at source
+          /         \
+Windows reference   Android companion
+Svelte/Tauri/Rust   Jetpack Compose/Kotlin
+WebView2 children   Android System WebView
+bounded JSON state  Room/DataStore
+```
+
+On Windows, the local Svelte webview is the only trusted Tauri UI and Rust owns native child-webview lifecycle and privileged commands. Remote pages receive no Tauri capability. On Android, a centralized WebView host owns lifecycle and Android boundary callbacks. The shared files are passive JSON and script-free SVG. Each app validates them, copies them into ignored app-owned build output, and decodes them without evaluating shared code.
+
+See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Privacy](docs/PRIVACY.md), and [Performance methodology](docs/PERFORMANCE.md).
+
+## Repository layout
+
+```text
+.kiro/
+  steering/                 Always-on project decisions
+  specs/                    Windows, Android, and release plans
+  hooks/                    Scoped, non-mutating validation hooks
+apps/
+  desktop/                  Existing Windows Tauri/WebView2 reference client
+  android/                  Existing Compose/System-WebView companion
+shared/
+  assets/dinos/             Eight original pixel dinosaur SVGs
+  assets/themes/            Five original pixel scene SVGs
+  themes/                   Versioned theme contract
+  blocklists/               Conservative tracker-domain starter data
+  test-vectors/             Cross-platform golden behavior
+tools/                      Dependency-free Node.js validators and tests
+docs/                       Product operations and engineering guidance
+```
+
+`dino.txt` is the unchanged project-intent record. It is not generated input.
+
+## Validate the shared foundation
+
+Prerequisites: Node.js 20 or newer and npm 10 or newer. The root package has no third-party dependencies and is intentionally not a workspace, so root commands never install or rewrite app-local dependency trees.
+
+```bash
+npm ci
+npm run check
+```
+
+Individual checks:
+
+```bash
+npm run check:contracts          # SVG safety, shared schemas, semantics, and executable vectors
+npm run check:assets             # compatibility alias for check:contracts
+npm run check:specs              # Kiro structure, evidence markers, hooks, and protected intent
+npm run check:release-fixtures   # release schemas plus valid/invalid synthetic records
+npm test                         # all dependency-free validator unit tests
+npm run test:release             # focused release-tool tests
+```
+
+The root check validates source contracts only. It does not establish native WebView behavior, package installation, accessibility, private-profile cleanup, signing, or release performance. See [validation and release evidence](docs/VALIDATION.md) for the exact boundary.
+
+## Generate non-signing release evidence
+
+The release tools never sign, upload, deploy, or publish. They write only to ignored `artifacts/` or `reports/` paths.
+
+```bash
+npm run release:inventory -- --scope all
+npm run verify:release -- --scope all --plan
+npm run verify:release -- --scope foundation
+```
+
+Windows and Android scopes add their app-local checks after the root checks. An incomplete native/device gate remains a recorded limitation and cannot become a release pass. Commands, output layout, evidence schemas, task completion markers, and known gaps are documented in [`docs/VALIDATION.md`](docs/VALIDATION.md).
+
+## Cross-check the Windows reference client
+
+Run these commands on Windows with Node.js 20.19+, Rust 1.93.1/MSVC, Visual Studio C++ build tools, and WebView2 Runtime:
+
+```powershell
+cd apps/desktop
+npm ci
+npm run validate
+cd src-tauri
+cargo fmt --check
+cargo test --locked
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cd ..
+npm run tauri -- build
+```
+
+The committed `Cargo.lock` fixes the native dependency graph. The current implementation also passed Windows-target `cargo check`, strict Clippy, test-executable linking, and an unsigned NSIS cross-build through `cargo-xwin` on Linux. That proves compilation and packaging, but not launch-time WebView2 behavior. Real Windows 10/11 fixture, accessibility, installation, private-profile, and performance gates remain unchecked.
+
+Tauri's child-webview API remains pinned behind its `unstable` feature because ordinary iframes cannot host many sites. Remote pages must never receive shell capability as a workaround. See [`apps/desktop/README.md`](apps/desktop/README.md) for the exact versions, implemented native boundaries, and remaining Windows-only checks.
+
+## Build the Android companion
+
+The Android build requires Node.js 20 or newer for shared-contract generation, plus its pinned Gradle/Android toolchain. A local debug check on Linux is:
+
+```bash
+cd apps/android
+GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon testDebugUnitTest assembleDebug
+```
+
+The non-signing release cross-check and CI workflow run:
+
+```bash
+GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+```
+
+On Windows, use `gradlew.bat` with the same tasks. Shared runtime/test copies stay below ignored `app/build/`. The APK output and device-only validation gaps are documented in [`apps/android/README.md`](apps/android/README.md). Release signing material must remain external. Local JVM tests and an unsigned package do not replace WebView, permission, private-process, accessibility, lifecycle, installation, or performance tests on representative devices.
+
+## Shared-data rules
+
+- Consumers must reject unsupported `schemaVersion` values; silent best-effort parsing can create platform drift.
+- Domain matching uses normalized host labels, never substring matching against an entire URL.
+- SVG consumers treat artwork as untrusted declarative input even though repository validation bans scripts, event handlers, external references, CSS, and fractional geometry.
+- Shared behavior changes require matching golden-vector changes and tests in both app-local clients.
+- Both clients now validate/copy the canonical contracts and run the applicable golden vectors in app-local source tests. Native engine behavior and release evidence remain platform-owned.
+
+## License and provenance
+
+Code, documentation, contracts, and original SVG artwork are licensed under the [MIT License](LICENSE). Asset authorship is documented in [`shared/assets/README.md`](shared/assets/README.md). The tracker starter set is an independently selected factual compilation; its methodology and limitations are documented in [`shared/blocklists/README.md`](shared/blocklists/README.md).
+
+Use the [hackathon demo and submission guide](docs/HACKATHON.md) before publishing claims or deliverables.

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate shared files after save",
+      "trigger": "PostFileSave",
+      "description": "Validates shared SVG safety, contracts, and golden vectors after shared-source saves without changing files.",
+      "matcher": "^shared/(assets/.*\\.svg|themes/.*\\.json|blocklists/.*\\.json|test-vectors/.*\\.json)$",
+      "action": {
+        "type": "command",
+        "command": "node tools/validate-assets.mjs"
+      },
+      "timeout": 60
+    }
+  ]
+}

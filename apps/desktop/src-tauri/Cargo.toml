@@ -1,0 +1,30 @@
+[package]
+name = "dino-desktop"
+version = "0.1.0"
+description = "Dino browser shell for Windows and WebView2"
+authors = ["Dino contributors"]
+edition = "2021"
+rust-version = "1.93.1"
+license = "MIT"
+
+[lib]
+name = "dino_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+parking_lot = "=0.12.5"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+tauri = { version = "=2.12.5", features = ["unstable"] }
+url = "=2.5.8"
+uuid = { version = "=1.29.2", features = ["v4", "serde"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", features = ["Win32_System_Com"] }
+
+[dev-dependencies]
+tempfile = "=3.27.0"

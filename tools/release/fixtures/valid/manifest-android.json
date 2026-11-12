@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "candidate-manifest",
+  "candidateId": "dino-0.1.0-android",
+  "projectVersion": "0.1.0",
+  "generatedAt": "2026-11-12T08:00:00.000Z",
+  "configuration": "release-verification",
+  "scope": "android",
+  "source": {
+    "revision": "0123456789abcdef0123456789abcdef01234567",
+    "tag": null,
+    "clean": false
+  },
+  "treeSha256": "53a26588a9df117dc316f53d59719e36aab7d7ee1c2e0015387afee56ede0a20",
+  "sharedTreeSha256": "8d74dd62bc14491c63b967224a278303960ade7459213efae12a96c735689b70",
+  "files": [
+    {"path": "apps/android/gradle/wrapper/gradle-wrapper.properties", "bytes": 412, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"path": "shared/themes/themes.json", "bytes": 4096, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "lockInputs": [
+    {"path": "apps/android/gradle/wrapper/gradle-wrapper.properties", "required": true, "present": true, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "limitations": ["Synthetic fixture: source state is deliberately recorded as dirty rather than release-ready."]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "dino-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dino, a spooky WebView2 browser shell for Windows",
+  "scripts": {
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "dev": "npm run sync:shared && vite --host 127.0.0.1 --port 1420",
+    "build": "npm run sync:shared && vite build && node scripts/verify-dist.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "check": "npm run sync:shared && svelte-check --tsconfig ./tsconfig.json",
+    "test": "npm run sync:shared && vitest run",
+    "test:watch": "npm run sync:shared && vitest",
+    "icons": "node scripts/generate-icons.mjs",
+    "tauri": "tauri",
+    "validate": "npm run check && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.4",
+    "svelte": "5.57.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@tauri-apps/cli": "2.12.4",
+    "@tsconfig/svelte": "5.0.4",
+    "esbuild": "0.28.2",
+    "fast-check": "4.10.2",
+    "svelte-check": "4.7.8",
+    "typescript": "5.8.2",
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

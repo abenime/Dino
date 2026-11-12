@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dino shared themes",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "license", "defaultThemeId", "themes", "dinosaurs"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schemaVersion": {"const": 1},
+    "license": {"const": "MIT"},
+    "defaultThemeId": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+    "themes": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "displayName", "asset", "featuredDinosaurIds", "palette", "awakeningEffect", "normalBrowsingAnimated"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+          "displayName": {"type": "string", "minLength": 1, "maxLength": 64},
+          "asset": {"type": "string", "pattern": "^shared/assets/themes/[a-z0-9-]+\\.svg$"},
+          "featuredDinosaurIds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+          "palette": {"$ref": "#/$defs/palette"},
+          "awakeningEffect": {"enum": ["grave-rise", "vine-snap", "impact-flash", "specimen-breach", "exhibit-blackout"]},
+          "normalBrowsingAnimated": {"const": false}
+        }
+      }
+    },
+    "dinosaurs": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "displayName", "asset"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+          "displayName": {"type": "string", "minLength": 1, "maxLength": 64},
+          "asset": {"type": "string", "pattern": "^shared/assets/dinos/[a-z0-9-]+\\.svg$"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {"type": "string", "pattern": "^#[0-9A-F]{6}$"},
+    "palette": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["background", "surface", "surfaceRaised", "primary", "secondary", "accent", "text", "textMuted", "danger", "focus"],
+      "properties": {
+        "background": {"$ref": "#/$defs/color"},
+        "surface": {"$ref": "#/$defs/color"},
+        "surfaceRaised": {"$ref": "#/$defs/color"},
+        "primary": {"$ref": "#/$defs/color"},
+        "secondary": {"$ref": "#/$defs/color"},
+        "accent": {"$ref": "#/$defs/color"},
+        "text": {"$ref": "#/$defs/color"},
+        "textMuted": {"$ref": "#/$defs/color"},
+        "danger": {"$ref": "#/$defs/color"},
+        "focus": {"$ref": "#/$defs/color"}
+      }
+    }
+  }
+}

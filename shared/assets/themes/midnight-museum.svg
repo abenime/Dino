@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54" width="96" height="54" shape-rendering="crispEdges" role="img" aria-labelledby="museum-title museum-desc">
+<title id="museum-title">Midnight Museum</title><desc id="museum-desc">A midnight-blue museum hall with marble columns, spotlights, and a dinosaur skeleton exhibit.</desc>
+<rect fill="#090E21" x="0" y="0" width="96" height="54"/><polygon fill="#26365A" points="18,0 38,0 31,39 25,39"/><polygon fill="#26365A" points="58,0 78,0 71,39 65,39"/>
+<rect fill="#222A46" x="0" y="39" width="96" height="15"/><rect fill="#4B5472" x="7" y="7" width="9" height="34"/><rect fill="#79809A" x="5" y="5" width="13" height="4"/><rect fill="#79809A" x="5" y="39" width="13" height="4"/>
+<rect fill="#4B5472" x="80" y="7" width="9" height="34"/><rect fill="#79809A" x="78" y="5" width="13" height="4"/><rect fill="#79809A" x="78" y="39" width="13" height="4"/>
+<rect fill="#D8D1B4" x="30" y="20" width="30" height="3"/><rect fill="#D8D1B4" x="38" y="14" width="5" height="14"/><rect fill="#E9E2C8" x="56" y="17" width="9" height="7"/><rect fill="#D8D1B4" x="27" y="23" width="6" height="10"/><rect fill="#D8D1B4" x="45" y="23" width="5" height="10"/><polygon fill="#D8D1B4" points="30,21 20,17 21,14 36,19"/>
+<rect fill="#12182E" x="22" y="34" width="48" height="4"/><rect fill="#9B6EC7" x="33" y="44" width="30" height="3"/><rect fill="#5E4383" x="39" y="48" width="18" height="3"/>
+</svg>

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "subject": "tracker-host-matching",
+  "policyFile": "shared/blocklists/starter-trackers.json",
+  "vectors": [
+    {
+      "name": "exact blocked host",
+      "url": "https://doubleclick.net/pixel",
+      "expected": {"decision": "block", "normalizedHost": "doubleclick.net", "matchedDomain": "doubleclick.net"}
+    },
+    {
+      "name": "blocked subdomain",
+      "url": "https://stats.doubleclick.net/collect",
+      "expected": {"decision": "block", "normalizedHost": "stats.doubleclick.net", "matchedDomain": "doubleclick.net"}
+    },
+    {
+      "name": "case port and terminal root dot normalize",
+      "url": "https://Analytics.Google-Analytics.COM.:443/event",
+      "expected": {"decision": "block", "normalizedHost": "analytics.google-analytics.com", "matchedDomain": "google-analytics.com"}
+    },
+    {
+      "name": "lookalike suffix is allowed",
+      "url": "https://notdoubleclick.net/",
+      "expected": {"decision": "allow", "normalizedHost": "notdoubleclick.net", "matchedDomain": null}
+    },
+    {
+      "name": "blocked label before unrelated suffix is allowed",
+      "url": "https://doubleclick.net.example.org/",
+      "expected": {"decision": "allow", "normalizedHost": "doubleclick.net.example.org", "matchedDomain": null}
+    },
+    {
+      "name": "domain in path does not match",
+      "url": "https://example.org/redirect/doubleclick.net",
+      "expected": {"decision": "allow", "normalizedHost": "example.org", "matchedDomain": null}
+    },
+    {
+      "name": "domain in query does not match",
+      "url": "https://example.org/?next=https%3A%2F%2Fdoubleclick.net",
+      "expected": {"decision": "allow", "normalizedHost": "example.org", "matchedDomain": null}
+    },
+    {
+      "name": "public suffix sibling is allowed",
+      "url": "https://criteo.co.uk/",
+      "expected": {"decision": "allow", "normalizedHost": "criteo.co.uk", "matchedDomain": null}
+    },
+    {
+      "name": "malformed URL is invalid",
+      "url": "https://exa mple.org/",
+      "expected": {"decision": "invalid", "normalizedHost": null, "matchedDomain": null}
+    },
+    {
+      "name": "hostless file URL is invalid for network policy",
+      "url": "file:///tmp/doubleclick.net",
+      "expected": {"decision": "invalid", "normalizedHost": null, "matchedDomain": null}
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54" width="96" height="54" shape-rendering="crispEdges" role="img" aria-labelledby="laboratory-title laboratory-desc">
+<title id="laboratory-title">Fossil Laboratory</title><desc id="laboratory-desc">A cyan fossil laboratory with specimen glass, articulated bones, warning lights, and tiled benches.</desc>
+<rect fill="#0A2028" x="0" y="0" width="96" height="54"/><rect fill="#123844" x="4" y="5" width="58" height="36"/><rect fill="#277080" x="8" y="9" width="50" height="28"/>
+<rect fill="#B8E0C8" x="14" y="18" width="25" height="4"/><rect fill="#B8E0C8" x="20" y="13" width="5" height="14"/><rect fill="#E3F0D2" x="35" y="15" width="8" height="8"/><rect fill="#B8E0C8" x="40" y="20" width="12" height="3"/>
+<rect fill="#A5D6C2" x="13" y="27" width="5" height="7"/><rect fill="#A5D6C2" x="28" y="22" width="4" height="12"/><rect fill="#A5D6C2" x="45" y="22" width="4" height="12"/>
+<rect fill="#08181E" x="0" y="42" width="96" height="12"/><rect fill="#2C5360" x="0" y="42" width="96" height="3"/><rect fill="#1D3C47" x="65" y="8" width="26" height="32"/>
+<rect fill="#E34D58" x="70" y="13" width="6" height="6"/><rect fill="#F1BB4D" x="80" y="13" width="6" height="6"/><rect fill="#54C69A" x="70" y="25" width="16" height="3"/><rect fill="#54C69A" x="70" y="31" width="11" height="3"/>
+<rect fill="#4C8794" x="8" y="47" width="18" height="3"/><rect fill="#4C8794" x="35" y="47" width="18" height="3"/><rect fill="#4C8794" x="63" y="47" width="20" height="3"/>
+</svg>

@@ -1,0 +1,47 @@
+# Operating-system and editor state
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# JavaScript and local build tooling
+node_modules/
+.npm/
+.tooling/
+npm-debug.log*
+coverage/
+
+# .NET and Windows packaging
+**/bin/
+**/obj/
+**/AppPackages/
+**/BundleArtifacts/
+*.user
+*.suo
+
+# Android and Gradle
+.gradle/
+.kotlin/
+*.salive
+**/build/
+local.properties
+*.jks
+*.keystore
+
+# Reports and transient benchmark output
+artifacts/
+reports/
+*.trace
+*.hprof
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Kiro steering, specs, and hooks are project source and must stay visible.
+!.kiro/
+!.kiro/**

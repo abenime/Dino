@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 40" width="64" height="40" shape-rendering="crispEdges" role="img" aria-labelledby="triceratops-title triceratops-desc">
+<title id="triceratops-title">Pixel Triceratops</title><desc id="triceratops-desc">A rust-red four-legged triceratops with a broad frill and three pale horns.</desc>
+<polygon fill="#63352E" points="3,20 18,16 20,27 8,27"/><rect fill="#A55743" x="15" y="14" width="32" height="17"/>
+<polygon fill="#7D4137" points="42,7 55,10 59,22 52,30 42,25"/><rect fill="#B9694D" x="47" y="16" width="13" height="11"/>
+<polygon fill="#F2DCAC" points="50,15 54,5 57,16"/><polygon fill="#F2DCAC" points="57,18 63,13 61,21"/><polygon fill="#F2DCAC" points="47,17 44,10 51,15"/>
+<rect fill="#17110F" x="54" y="18" width="2" height="2"/>
+<rect fill="#63352E" x="18" y="27" width="6" height="10"/><rect fill="#63352E" x="29" y="27" width="6" height="10"/><rect fill="#63352E" x="42" y="26" width="6" height="11"/><rect fill="#3D2420" x="16" y="35" width="11" height="3"/><rect fill="#3D2420" x="28" y="35" width="10" height="3"/><rect fill="#3D2420" x="40" y="35" width="11" height="3"/>
+<rect fill="#D4815E" x="23" y="17" width="8" height="3"/>
+</svg>

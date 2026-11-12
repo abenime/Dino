@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dino.invalid/schemas/release/candidate-manifest.v1.schema.json",
+  "title": "Dino release candidate manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "candidateId", "projectVersion", "generatedAt", "configuration", "scope", "source", "treeSha256", "sharedTreeSha256", "files", "lockInputs", "limitations"],
+  "properties": {
+    "$schema": {"type": "string", "maxLength": 256},
+    "schemaVersion": {"const": 1},
+    "kind": {"const": "candidate-manifest"},
+    "candidateId": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "projectVersion": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$", "maxLength": 64},
+    "generatedAt": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "configuration": {"const": "release-verification"},
+    "scope": {"enum": ["foundation", "windows", "android", "all"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "tag", "clean"],
+      "properties": {
+        "revision": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"},
+        "tag": {"type": ["string", "null"], "minLength": 1, "maxLength": 128},
+        "clean": {"type": "boolean"}
+      }
+    },
+    "treeSha256": {"$ref": "#/$defs/sha256"},
+    "sharedTreeSha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20000,
+      "items": {"$ref": "#/$defs/fileRecord"}
+    },
+    "lockInputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {"$ref": "#/$defs/lockRecord"}
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 500}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "portablePath": {"type": "string", "minLength": 1, "maxLength": 512},
+    "fileRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "bytes", "sha256"],
+      "properties": {
+        "path": {"$ref": "#/$defs/portablePath"},
+        "bytes": {"type": "integer", "minimum": 0, "maximum": 1073741824},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "lockRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "required", "present", "sha256"],
+      "properties": {
+        "path": {"$ref": "#/$defs/portablePath"},
+        "required": {"type": "boolean"},
+        "present": {"type": "boolean"},
+        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

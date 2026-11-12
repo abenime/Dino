@@ -1,0 +1,18 @@
+[[permission]]
+identifier = "browser-shell"
+description = "Commands used by the trusted local browser chrome. Remote child webviews are never assigned this permission."
+commands.allow = [
+  "load_state",
+  "save_state",
+  "create_browser_tab",
+  "close_browser_tab",
+  "navigate_browser_tab",
+  "browser_navigation_action",
+  "set_browser_layout",
+  "sleep_browser_tabs",
+  "wake_browser_tab",
+  "configure_blocking",
+  "decide_permission",
+  "decide_download",
+  "clear_browser_data"
+]

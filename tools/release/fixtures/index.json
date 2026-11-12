@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "fixtures": [
+    {"path": "valid/manifest-windows.json", "type": "manifest", "valid": true},
+    {"path": "valid/manifest-android.json", "type": "manifest", "valid": true},
+    {"path": "valid/gate-passed.json", "type": "gate", "valid": true},
+    {"path": "valid/gate-failed.json", "type": "gate", "valid": true},
+    {"path": "valid/gate-waived.json", "type": "gate", "valid": true},
+    {"path": "valid/evidence-multiplatform.json", "type": "evidence", "valid": true},
+    {"path": "valid/claim-measured.json", "type": "claim", "valid": true},
+    {"path": "valid/claim-revoked.json", "type": "claim", "valid": true},
+    {"path": "invalid/manifest-extra-secret-field.json", "type": "manifest", "valid": false, "expectedError": "secret-bearing fields are prohibited"},
+    {"path": "invalid/manifest-missing-version.json", "type": "manifest", "valid": false, "expectedError": "missing required property \"schemaVersion\""},
+    {"path": "invalid/gate-invalid-outcome.json", "type": "gate", "valid": false, "expectedError": "must be one of"},
+    {"path": "invalid/gate-expired-waiver.json", "type": "gate", "valid": false, "expectedError": "waiver.expiresAt"},
+    {"path": "invalid/gate-publish-command.json", "type": "gate", "valid": false, "expectedError": "signing, upload, deploy, and publish commands are prohibited"},
+    {"path": "invalid/evidence-duplicate-gate.json", "type": "evidence", "valid": false, "expectedError": "gate IDs must be unique"},
+    {"path": "invalid/claim-measured-without-evidence.json", "type": "claim", "valid": false, "expectedError": "measured claims need retained evidence"},
+    {"path": "invalid/evidence-revision-without-parent.json", "type": "evidence", "valid": false, "expectedError": "later metadata revisions"}
+  ]
+}
