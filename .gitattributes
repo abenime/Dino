@@ -1,0 +1,8 @@
+# Use the same line endings on every system. Git on Windows can change them, which fails the project's checks.
+* text=auto eol=lf
+*.bat text eol=crlf
+
+*.ico binary
+*.jar binary
+*.png binary
+*.ttf binary

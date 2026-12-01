@@ -73,8 +73,9 @@ function fail(message) {
 }
 
 function runRootValidation() {
-  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npm, ['run', 'check'], {
+  // Node can start npm on Windows only through a shell. This command is fixed, so that is safe.
+  const result = spawnSync('npm run check', {
+    shell: true,
     cwd: repositoryRoot,
     env: process.env,
     stdio: 'inherit',

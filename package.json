@@ -13,7 +13,7 @@
     "check:assets": "npm run check:contracts",
     "check:specs": "node tools/validate-specs.mjs",
     "check:release-fixtures": "node tools/release/validate-fixtures.mjs",
-    "test": "node --test tools/test/*.test.mjs",
+    "test": "node --test tools/test/asset-validation.test.mjs tools/test/release-tool.test.mjs tools/test/shared-contract-validation.test.mjs tools/test/spec-task-validation.test.mjs",
     "test:release": "node --test tools/test/release-tool.test.mjs",
     "release:inventory": "node tools/release/generate-inventory.mjs",
     "verify:release": "node tools/release/verify.mjs",

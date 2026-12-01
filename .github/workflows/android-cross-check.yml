@@ -40,6 +40,9 @@ jobs:
           node-version: 20.19.5
       - name: Set up Android SDK tools
         uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for "tools", which Google has removed.
+          packages: platform-tools
       - name: Install pinned Android platform and build tools
         shell: bash
         run: |
