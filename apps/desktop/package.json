@@ -17,7 +17,7 @@
     "validate": "npm run check && npm run test && npm run build"
   },
   "dependencies": {
-    "@tauri-apps/api": "2.12.4",
+    "@tauri-apps/api": "2.13.0",
     "svelte": "5.57.3"
   },
   "devDependencies": {
