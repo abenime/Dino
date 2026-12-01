@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { computeWebviewLayout } from '../browser/geometry';
+  import { clampSplitRatio, paneLayout } from '../browser/geometry';
+  import { findSplit } from '../browser/splits';
   import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, isInternalUrl, type BrowserState, type BrowserTab } from '../browser/types';
   import Runner from '../game/Runner.svelte';
   import { browserStore } from '../stores/browser';
@@ -9,13 +10,17 @@
   import BrowserPreview from './BrowserPreview.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import DownloadPrompt from './DownloadPrompt.svelte';
+  import Icon from './Icon.svelte';
   import InternalPage from './InternalPage.svelte';
   import NewTab from './NewTab.svelte';
   import OfflinePage from './OfflinePage.svelte';
   import PermissionPrompt from './PermissionPrompt.svelte';
+  import PopupMenu from './PopupMenu.svelte';
+  import SplitPicker from './SplitPicker.svelte';
   import StatusToast from './StatusToast.svelte';
   import TabStrip from './TabStrip.svelte';
   import Toolbar from './Toolbar.svelte';
+  import { splitMenuEntries, tabMenuEntries, type Popup } from './tabMenu';
   import { closeWindow } from './windowClose';
 
   export let state: BrowserState;
@@ -28,15 +33,20 @@
   let playing = false;
   let playingOn = '';
   let lastTabId = '';
+  let popup: Popup | null = null;
 
   $: activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0];
-  $: secondaryTab = state.split.enabled
-    ? state.tabs.find((tab) => tab.id === state.split.secondaryTabId) ?? null
-    : null;
-  $: visibleTabs = [activeTab, ...(secondaryTab && secondaryTab.id !== activeTab.id ? [secondaryTab] : [])].filter(Boolean) as BrowserTab[];
+  $: split = findSplit(state.splits, state.activeTabId);
+  $: picking = !split && state.splitPickerTabId === state.activeTabId;
+  $: paned = Boolean(split) || picking;
+  $: ratio = split?.ratio ?? 0.5;
+  // Left and right stay put; only the highlighted side changes with the active tab.
+  $: visibleTabs = (split ? [split.leftId, split.rightId] : [state.activeTabId])
+    .map((id) => state.tabs.find((tab) => tab.id === id))
+    .filter((tab) => tab !== undefined);
   $: pendingDownload = state.downloads.find((item) => item.status === 'awaiting-confirmation');
-  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest || pendingDownload);
-  $: pageKey = `${state.activeTabId}:${activeTab?.url}`;
+  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest || pendingDownload || popup);
+  $: pageKey = `${state.activeTabId}:${activeTab?.url}:${split?.leftId}:${split?.rightId}:${picking}`;
   // Switching tabs, navigating, or replaying the awakening closes free play.
   $: if (playing && (!browserVisible || pageKey !== playingOn)) playing = false;
   $: if (state.activeTabId !== lastTabId) {
@@ -45,7 +55,7 @@
   }
   // Native pages draw above this UI, so they must be hidden during the game.
   $: nativeOverlayHidden = !browserVisible || playing || overlayOpen;
-  $: geometryDependency = `${state.activeTabId}:${state.split.enabled}:${state.split.secondaryTabId}:${state.split.ratio}:${nativeOverlayHidden}:${activeTab?.url}:${secondaryTab?.url}`;
+  $: geometryDependency = `${visibleTabs.map((tab) => `${tab.id}=${tab.url}`)}:${ratio}:${paned}:${nativeOverlayHidden}`;
   $: if (contentArea && state.hydrated) {
     geometryDependency;
     scheduleGeometry();
@@ -73,7 +83,7 @@
   function canStartGame(event: KeyboardEvent): boolean {
     if (event.code !== 'Space' || event.repeat || event.defaultPrevented) return false;
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
-    if (!browserVisible || playing || overlayOpen || !activeTab || !['newtab', 'offline'].includes(page(activeTab))) return false;
+    if (!browserVisible || playing || overlayOpen || picking || !activeTab || !['newtab', 'offline'].includes(page(activeTab))) return false;
     return !(event.target instanceof Element && event.target.closest('input, select, textarea, button, [role="button"]'));
   }
 
@@ -84,25 +94,16 @@
 
   function syncGeometry(): void {
     if (!contentArea || !activeTab) return;
-    const rect = contentArea.getBoundingClientRect();
-    const paneChrome = secondaryTab ? 24 : 0;
-    const layout = computeWebviewLayout(
-      {
-        x: Math.round(rect.x),
-        y: Math.round(rect.y + paneChrome),
-        width: Math.round(rect.width),
-        height: Math.max(0, Math.round(rect.height - paneChrome)),
-      },
-      activeTab.id,
-      secondaryTab?.id ?? null,
-      state.split.ratio,
-      nativeOverlayHidden,
-    );
-    browserStore.syncGeometry(layout, nativeOverlayHidden);
+    // Measure the drawn panes so native pages always match them.
+    const panes = [...contentArea.querySelectorAll<HTMLElement>('[data-tab-id]')].map((element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return { tabId: element.dataset.tabId ?? '', left, top, right, bottom };
+    });
+    browserStore.syncGeometry(paneLayout(panes, nativeOverlayHidden), nativeOverlayHidden);
   }
 
   function startSplitDrag(event: PointerEvent): void {
-    if (!state.split.enabled) return;
+    if (!split) return;
     draggingSplit = true;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -111,7 +112,43 @@
   function moveSplit(event: PointerEvent): void {
     if (!draggingSplit || !contentArea) return;
     const rect = contentArea.getBoundingClientRect();
-    browserStore.setSplitRatio((event.clientX - rect.left) / rect.width);
+    browserStore.setSplitRatio(clampSplitRatio((event.clientX - rect.left) / rect.width, rect.width));
+  }
+
+  function nudgeSplit(event: KeyboardEvent): void {
+    if (!split || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = split.ratio + (event.key === 'ArrowRight' ? 0.05 : -0.05);
+    browserStore.setSplitRatio(clampSplitRatio(next, contentArea.clientWidth));
+  }
+
+  function openTabMenu(tabId: string, x: number, y: number): void {
+    popup = { label: 'Tab options', entries: tabMenuEntries(tabId, state), x, y };
+  }
+
+  function openSplitMenu(event: MouseEvent, tabId: string): void {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    popup = { label: 'Split view options', entries: splitMenuEntries(tabId, state), x: rect.right - 220, y: rect.bottom + 6 };
+  }
+
+  function splitButton(event: MouseEvent): void {
+    if (split) openSplitMenu(event, state.activeTabId);
+    else browserStore.toggleSplit();
+  }
+
+  /** Short address for the button under a pane. */
+  function paneAddress(tab: BrowserTab): string {
+    try {
+      const url = new URL(tab.url);
+      return url.protocol.startsWith('http') ? url.host : tab.url;
+    } catch {
+      return tab.url;
+    }
+  }
+
+  function focusPane(tab: BrowserTab): void {
+    if (paned && tab.id !== state.activeTabId) browserStore.activateTab(tab.id);
   }
 
   function stopSplitDrag(): void {
@@ -171,6 +208,8 @@
     } else if (event.altKey && event.key === 'ArrowRight') {
       event.preventDefault();
       browserStore.navigationAction('forward');
+    } else if (event.key === 'Escape' && picking && !overlayOpen && !playing) {
+      browserStore.cancelSplitPicker();
     } else if (event.key === 'Escape' && state.panel) {
       browserStore.setPanel(null);
     } else if (event.key === 'Escape' && playing && !overlayOpen && !(event.target instanceof Element && event.target.closest('.palette, .omnibox'))) {
@@ -196,24 +235,27 @@
 </script>
 
 <div class="browser-shell">
-  <TabStrip {state} {playing} onPlay={toggleGame} />
-  <Toolbar {state} />
+  <TabStrip {state} {playing} onPlay={toggleGame} onTabMenu={openTabMenu} />
+  <Toolbar {state} onSplit={splitButton} />
   {#if state.settings.showFavorites && state.bookmarks.length > 0}<BookmarksBar bookmarks={state.bookmarks} />{/if}
   <main class="browser-stage">
     <div
       class="content-area"
-      class:split={visibleTabs.length === 2}
+      class:paned
       bind:this={contentArea}
       inert={playing}
-      style={visibleTabs.length === 2 ? `grid-template-columns: minmax(0, ${state.split.ratio}fr) 6px minmax(0, ${1 - state.split.ratio}fr)` : ''}
+      style={paned ? `grid-template-columns: minmax(0, ${ratio}fr) 8px minmax(0, ${1 - ratio}fr)` : ''}
     >
       {#each visibleTabs as tab, index (tab.id)}
-        {#if index === 1}<button class="split-divider" class:dragging={draggingSplit} aria-label="Resize split view" onpointerdown={startSplitDrag} onpointermove={moveSplit} onpointerup={stopSplitDrag} onpointercancel={stopSplitDrag}></button>{/if}
-        <section class="page-pane" aria-label={index === 0 ? 'Primary browser pane' : 'Secondary browser pane'}>
-          {#if visibleTabs.length === 2}
-            <div class="pane-label"><span>{index === 0 ? 'Left' : 'Right'}</span><strong>{tab.title}</strong></div>
-          {/if}
-          <div class="page-content">
+        {#if index === 1}<button class="split-divider" class:dragging={draggingSplit} aria-label="Resize split view. Use the left and right arrow keys." title="Drag to resize" onpointerdown={startSplitDrag} onpointermove={moveSplit} onpointerup={stopSplitDrag} onpointercancel={stopSplitDrag} onkeydown={nudgeSplit}></button>{/if}
+        <section
+          class="page-pane"
+          class:focused={paned && tab.id === state.activeTabId}
+          aria-label={!paned ? 'Page' : index === 0 ? 'Left page' : 'Right page'}
+          onpointerdowncapture={() => focusPane(tab)}
+          onfocusin={() => focusPane(tab)}
+        >
+          <div class="page-content" data-tab-id={tab.id}>
             {#if page(tab) === 'newtab'}
               <NewTab {state} {tab} onNavigate={(value, tabId) => browserStore.navigate(value, tabId)} />
             {:else if page(tab) === 'offline'}
@@ -224,8 +266,19 @@
               <BrowserPreview {tab} />
             {/if}
           </div>
+          {#if split}
+            <footer>
+              <button class="pane-menu" aria-haspopup="menu" aria-label={`Split view options for ${tab.title}`} onclick={(event) => openSplitMenu(event, tab.id)}>
+                <span>{paneAddress(tab)}</span><Icon name="more" size={11} />
+              </button>
+            </footer>
+          {/if}
         </section>
       {/each}
+      {#if picking}
+        <div class="split-gap"></div>
+        <section class="page-pane" aria-label="Choose a tab"><div class="page-content"><SplitPicker {state} tabId={state.activeTabId} /></div></section>
+      {/if}
     </div>
     {#if playing}
       <Runner endless dinoId={state.settings.dinoId} reducedMotion={state.settings.reducedMotion} paused={overlayOpen} onExit={() => { playing = false; }} />
@@ -233,6 +286,7 @@
   </main>
   {#if pendingDownload && page(activeTab) !== 'internal'}<DownloadPrompt download={pendingDownload} />{/if}
   {#if state.panel === 'menu'}<AppMenu {state} {playing} onPlay={toggleGame} />{/if}
+  {#if popup}<PopupMenu {popup} onClose={() => { popup = null; }} />{/if}
   <CommandPalette {state} />
   <PermissionPrompt />
   <StatusToast />
@@ -242,11 +296,16 @@
   .browser-shell { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--void); }
   .browser-stage { position: relative; min-width: 0; min-height: 0; flex: 1; overflow: hidden; border-top: 2px solid var(--void); }
   .content-area { width: 100%; height: 100%; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); background: var(--void); }
-  .page-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; background: var(--void); }
-  .pane-label { height: 24px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: var(--surface); overflow: hidden; font-size: 12px; }
-  .pane-label span { color: var(--accent); }
-  .pane-label strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 400; }
-  .page-content { min-width: 0; min-height: 0; grid-row: 2; overflow: hidden; }
-  .split-divider { width: 6px; height: 100%; padding: 0; border: 0; background: var(--raised); cursor: col-resize; z-index: 4; }
-  .split-divider:hover, .split-divider.dragging { background: var(--accent); }
+  .content-area.paned { padding: 6px; }
+  .page-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; overflow: hidden; background: var(--void); }
+  /* The frame is thick enough that square native pages stay inside its stepped corners. */
+  .paned .page-pane { padding: 4px; background: var(--raised); clip-path: var(--notch); }
+  .paned .page-pane.focused { background: var(--accent); }
+  .page-content { min-width: 0; min-height: 0; overflow: hidden; }
+  footer { height: 28px; display: flex; justify-content: flex-end; background: var(--void); }
+  .pane-menu { max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; background: var(--raised); color: var(--ink); font-size: 13px; clip-path: polygon(0 100%, 0 8px, 2px 8px, 2px 4px, 4px 4px, 4px 2px, 8px 2px, 8px 0, 100% 0, 100% 100%); }
+  .pane-menu:hover { background: color-mix(in srgb, var(--ink) 14%, var(--raised)); }
+  .pane-menu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .split-divider { width: 8px; height: 100%; padding: 0; border: 0; background: linear-gradient(var(--secondary) 0 0) center / 4px 36px no-repeat; cursor: col-resize; z-index: 4; }
+  .split-divider:hover, .split-divider.dragging { background-color: var(--raised); }
 </style>

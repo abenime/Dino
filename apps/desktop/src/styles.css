@@ -53,6 +53,18 @@ button.primary:hover { background: var(--focus); }
 button.primary:focus-visible { outline-color: var(--void); outline-offset: -4px; }
 button.secondary { border: 0; background: var(--raised); color: var(--ink); clip-path: var(--notch); }
 button.secondary:hover { background: color-mix(in srgb, var(--ink) 12%, var(--raised)); }
+/* Shared dropdown look. The frame shows through as a stepped outline. */
+.menu-backdrop { position: fixed; z-index: 60; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
+.menu-frame { padding: 2px; background: var(--secondary); clip-path: var(--pill); }
+.menu-list { max-height: calc(100vh - 100px); padding: 10px 8px; overflow-y: auto; background: var(--void); clip-path: var(--pill); }
+.menu-list button { width: 100%; min-height: 33px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 5px 10px; border: 0; background: transparent; color: var(--ink); font-size: 15px; text-align: left; clip-path: var(--notch); }
+.menu-list button:hover:not(:disabled), .menu-list button:focus, .menu-list button.open { outline: 0; background: var(--raised); }
+.menu-list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.menu-list button:disabled { color: var(--secondary); cursor: default; }
+.menu-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-list kbd { flex: 0 0 auto; color: var(--muted); font: inherit; font-size: 14px; }
+.menu-list button:disabled kbd { color: inherit; }
+.menu-list hr { height: 2px; margin: 6px 0; border: 0; background: var(--raised); }
 ::selection { background: var(--accent); color: var(--void); }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track { background: transparent; }

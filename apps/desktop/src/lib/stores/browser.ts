@@ -1,3 +1,4 @@
+import { arrangeSplitTabs, clampRatio, findSplit, splitCandidates, splitPartnerId, visibleTabIds } from '../browser/splits';
 import { get, writable } from 'svelte/store';
 import { desktopBridge, isTauriRuntime } from '../bridge/desktop';
 import { DEFAULT_TRACKER_ENTRIES } from '../browser/blocking';
@@ -34,6 +35,7 @@ function stateFromSnapshot(snapshot: BrowserSnapshot): BrowserState {
     hydrated: true,
     panel: null,
     paletteOpen: false,
+    splitPickerTabId: null,
     permissionRequest: null,
     statusMessage: '',
     replayNonce: 0,
@@ -50,7 +52,7 @@ function snapshotFromState(state: BrowserState): BrowserSnapshot {
     bookmarks: state.bookmarks,
     history: state.history,
     downloads: state.downloads,
-    split: state.split,
+    splits: state.splits,
   };
 }
 
@@ -69,6 +71,7 @@ const initial: BrowserState = {
   hydrated: false,
   panel: null,
   paletteOpen: false,
+  splitPickerTabId: null,
   permissionRequest: null,
   statusMessage: '',
   replayNonce: 0,
@@ -92,6 +95,11 @@ function localLoad(): unknown | null {
   } catch {
     return null;
   }
+}
+
+/** Wakes a sleeping tab that is about to be shown. */
+function wakeIfDormant(tab: BrowserTab | undefined, operation: string): void {
+  if (tab && (tab.lifecycle === 'sleeping' || tab.lifecycle === 'discarded')) void wakeDormantTab(tab, operation);
 }
 
 function scheduleSave(): void {
@@ -198,6 +206,12 @@ function handleEvent(event: BrowserEvent): void {
       tabs: updateTab(state.tabs, event.tabId, { loading: false }),
       statusMessage: `Could not open ${titleForUrl(event.url)}: ${event.reason}`,
     }), false);
+    return;
+  }
+  if (event.type === 'tab-focused') {
+    // Clicking inside one half of a split makes that half active.
+    const state = get(store);
+    if (splitPartnerId(state.splits, state.activeTabId) === event.tabId) browserStore.activateTab(event.tabId);
     return;
   }
   if (event.type === 'title-changed') {
@@ -325,7 +339,7 @@ export const browserStore = {
         { tabs: [...state.tabs, { ...tab, lifecycle: 'background' }], activeTabId: state.activeTabId },
         tab.id,
       );
-      return { ...state, ...collection, panel: null, paletteOpen: false };
+      return { ...state, ...collection, panel: null, paletteOpen: false, splitPickerTabId: null };
     });
     void desktopBridge.createTab(tab.id, tab.url, isPrivate)
       .catch((error: unknown) => {
@@ -339,21 +353,16 @@ export const browserStore = {
     const before = get(store);
     if (!before.tabs.some((tab) => tab.id === tabId)) return;
 
+    const partnerId = splitPartnerId(before.splits, tabId);
     const next = commit((state) => {
-      const collection = closeTabCollection({ tabs: state.tabs, activeTabId: state.activeTabId }, tabId);
-      let secondaryTabId = state.split.secondaryTabId === tabId ? null : state.split.secondaryTabId;
-      if (secondaryTabId === collection.activeTabId) {
-        secondaryTabId = collection.tabs.find((tab) => tab.id !== collection.activeTabId)?.id ?? null;
-      }
-      const splitEnabled = state.split.enabled && Boolean(secondaryTabId);
+      const current = { tabs: state.tabs, activeTabId: state.activeTabId };
+      // Closing the active half of a split leaves you on the other half.
+      const ready = partnerId && state.activeTabId === tabId ? activateTab(current, partnerId) : current;
       return {
         ...state,
-        ...collection,
-        split: {
-          ...state.split,
-          enabled: splitEnabled,
-          secondaryTabId: splitEnabled ? secondaryTabId : null,
-        },
+        ...closeTabCollection(ready, tabId),
+        splits: state.splits.filter((split) => split.leftId !== tabId && split.rightId !== tabId),
+        splitPickerTabId: null,
       };
     });
 
@@ -362,9 +371,8 @@ export const browserStore = {
     const selectedBeforeClose = before.tabs.find((tab) => tab.id === next.activeTabId);
     const selectedWasDormant = selectedBeforeClose
       && (selectedBeforeClose.lifecycle === 'sleeping' || selectedBeforeClose.lifecycle === 'discarded');
-    const secondaryBeforeClose = next.split.enabled
-      ? before.tabs.find((tab) => tab.id === next.split.secondaryTabId)
-      : undefined;
+    const nextPartnerId = splitPartnerId(next.splits, next.activeTabId);
+    const secondaryBeforeClose = before.tabs.find((tab) => tab.id === nextPartnerId);
     const secondaryWasDormant = secondaryBeforeClose
       && secondaryBeforeClose.id !== selectedBeforeClose?.id
       && (secondaryBeforeClose.lifecycle === 'sleeping' || secondaryBeforeClose.lifecycle === 'discarded');
@@ -396,28 +404,24 @@ export const browserStore = {
     const state = get(store);
     const target = state.tabs.find((tab) => tab.id === tabId);
     if (!target) return;
+    // Requests from a tab that stays on screen are kept, such as the other half of a split.
+    const visible = visibleTabIds(state.splits, tabId);
+    if (state.permissionRequest && !visible.includes(state.permissionRequest.tabId)) this.decidePermission('deny');
     if (tabId !== state.activeTabId) {
-      if (state.permissionRequest && state.permissionRequest.tabId !== tabId) {
-        this.decidePermission('deny');
-      }
       for (const download of state.downloads) {
-        if (download.status === 'awaiting-confirmation' && download.tabId !== tabId) {
+        if (download.status === 'awaiting-confirmation' && !visible.includes(download.tabId)) {
           this.decideDownload(download.id, false);
         }
       }
     }
-    const previousPrimary = state.activeTabId;
-    const activatingSecondary = state.split.enabled && state.split.secondaryTabId === tabId;
     commit((current) => ({
       ...current,
       ...activateTab({ tabs: current.tabs, activeTabId: current.activeTabId }, tabId),
-      split: activatingSecondary
-        ? { ...current.split, secondaryTabId: previousPrimary }
-        : current.split,
       panel: null,
+      splitPickerTabId: null,
     }));
-    if (target.lifecycle === 'sleeping' || target.lifecycle === 'discarded') {
-      void wakeDormantTab(target, 'Selected tab wake failed');
+    for (const id of visible) {
+      wakeIfDormant(state.tabs.find((tab) => tab.id === id), id === tabId ? 'Selected tab wake failed' : 'Split tab wake failed');
     }
   },
 
@@ -509,43 +513,77 @@ export const browserStore = {
     }
   },
 
+  /** Shows the chooser beside a tab so its split partner can be picked. */
+  openSplitPicker(tabId: string): void {
+    const state = get(store);
+    if (!state.tabs.some((tab) => tab.id === tabId) || findSplit(state.splits, tabId)) return;
+    this.activateTab(tabId);
+    commit((current) => ({ ...current, splitPickerTabId: tabId, paletteOpen: false }), false);
+  },
+
+  cancelSplitPicker(): void {
+    commit((state) => ({ ...state, splitPickerTabId: null }), false);
+  },
+
+  createSplit(leftId: string, rightId: string): void {
+    const state = get(store);
+    if (!splitCandidates(state.tabs, state.splits, leftId).some((tab) => tab.id === rightId)) return;
+    commit((current) => {
+      const splits = [...current.splits, { leftId, rightId, ratio: 0.5 }];
+      return { ...current, splits, tabs: arrangeSplitTabs(current.tabs, splits) };
+    });
+    this.activateTab(rightId);
+  },
+
+  splitWithNewTab(leftId: string): void {
+    const before = get(store);
+    const left = before.tabs.find((tab) => tab.id === leftId);
+    if (!left || findSplit(before.splits, leftId)) return;
+    const rightId = this.newTab(left.isPrivate);
+    // At the tab limit no tab is added, so there is nothing to pair with.
+    if (!before.tabs.some((tab) => tab.id === rightId)) this.createSplit(leftId, rightId);
+  },
+
+  /** Ends a split and keeps both tabs open. */
+  separateSplit(tabId: string): void {
+    commit((state) => ({ ...state, splits: state.splits.filter((split) => split.leftId !== tabId && split.rightId !== tabId) }));
+  },
+
+  swapSplit(tabId: string): void {
+    commit((state) => {
+      const splits = state.splits.map((split) => split.leftId === tabId || split.rightId === tabId
+        ? { leftId: split.rightId, rightId: split.leftId, ratio: 1 - split.ratio }
+        : split);
+      return { ...state, splits, tabs: arrangeSplitTabs(state.tabs, splits) };
+    });
+  },
+
+  closeSplit(tabId: string): void {
+    const state = get(store);
+    const split = findSplit(state.splits, tabId);
+    if (!split) return;
+    // Close the active half last, so the other half is never selected on the way.
+    const ids = split.leftId === state.activeTabId ? [split.rightId, split.leftId] : [split.leftId, split.rightId];
+    for (const id of ids) this.closeTab(id);
+  },
+
   toggleSplit(): void {
     const state = get(store);
-    if (state.split.enabled) {
-      commit((current) => ({ ...current, split: { ...current.split, enabled: false, secondaryTabId: null } }));
-      return;
-    }
-    let secondary = state.tabs.find((tab) => tab.id !== state.activeTabId);
-    if (!secondary) {
-      const id = this.newTab(false);
-      this.activateTab(state.activeTabId);
-      secondary = get(store).tabs.find((tab) => tab.id === id);
-    }
-    if (secondary) {
-      commit((current) => ({ ...current, split: { enabled: true, secondaryTabId: secondary?.id ?? null, ratio: 0.5 } }));
-      if (secondary.lifecycle === 'sleeping' || secondary.lifecycle === 'discarded') {
-        void wakeDormantTab(secondary, 'Split tab wake failed');
-      }
-    }
+    if (findSplit(state.splits, state.activeTabId)) this.separateSplit(state.activeTabId);
+    else if (state.splitPickerTabId) this.cancelSplitPicker();
+    else this.openSplitPicker(state.activeTabId);
   },
 
   setSplitRatio(ratio: number): void {
-    commit((state) => ({ ...state, split: { ...state.split, ratio: Math.min(0.75, Math.max(0.25, ratio)) } }));
-  },
-
-  chooseSplitTab(tabId: string): void {
-    const state = get(store);
-    const target = state.tabs.find((tab) => tab.id === tabId);
-    if (tabId === state.activeTabId || !target) return;
-    commit((current) => ({ ...current, split: { ...current.split, enabled: true, secondaryTabId: tabId } }));
-    if (target.lifecycle === 'sleeping' || target.lifecycle === 'discarded') {
-      void wakeDormantTab(target, 'Split tab wake failed');
-    }
+    commit((state) => {
+      const active = findSplit(state.splits, state.activeTabId);
+      return { ...state, splits: state.splits.map((split) => (split === active ? { ...split, ratio: clampRatio(ratio) } : split)) };
+    });
   },
 
   runSleepCycle(now = Date.now()): void {
     const state = get(store);
-    const visible = new Set([state.activeTabId, ...(state.split.enabled && state.split.secondaryTabId ? [state.split.secondaryTabId] : [])]);
+    const visible = new Set(visibleTabIds(state.splits, state.activeTabId));
     const ids = selectTabsToSleep(state.tabs, visible, now, state.settings.sleepAfterMinutes * 60_000, 5);
     if (!ids.length) return;
     commit((current) => ({ ...current, tabs: sleepTabs(current.tabs, new Set(ids)), statusMessage: `${ids.length} background tab${ids.length === 1 ? '' : 's'} put to sleep.` }));

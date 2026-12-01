@@ -16,7 +16,7 @@ export const DINO_IDS: readonly DinoId[] = SHARED_DINOSAUR_IDS;
 export const DEFAULT_SETTINGS: BrowserSettings = {
   themeId: SHARED_THEME_CONTRACT.defaultThemeId,
   dinoId: 'tyrannosaurus',
-  searchEngine: 'duckduckgo',
+  searchEngine: 'google',
   homepage: 'dino://newtab',
   reducedMotion: false,
   muted: false,

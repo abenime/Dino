@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEARCH_ENGINES } from '../browser/omnibox';
   import type { BrowserState, BrowserTab } from '../browser/types';
   import Icon from './Icon.svelte';
   import PixelScene from './PixelScene.svelte';
@@ -47,7 +48,7 @@
     <form class="new-search" onsubmit={(event) => { event.preventDefault(); submit(); }}>
       <div class="search-inner">
         <Icon name="search" />
-        <input bind:value={query} aria-label="Search the web" placeholder="Search the web or type a URL" autocomplete="off" spellcheck="false" />
+        <input bind:value={query} aria-label="Search the web" placeholder={`Search with ${SEARCH_ENGINES[state.settings.searchEngine]} or enter address`} autocomplete="off" spellcheck="false" />
         <button class="go" aria-label="Go"><Icon name="forward" /></button>
       </div>
     </form>

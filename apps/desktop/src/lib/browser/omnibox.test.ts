@@ -11,6 +11,10 @@ describe('omnibox shared contract', () => {
   }
 
   it('uses the selected provider without changing classification', () => {
+    expect(resolveOmniboxInput('feathered dinosaurs', 'google')).toMatchObject({
+      kind: 'search',
+      url: 'https://www.google.com/search?q=feathered%20dinosaurs',
+    });
     expect(resolveOmniboxInput('feathered dinosaurs', 'brave')).toEqual({
       kind: 'search',
       query: 'feathered dinosaurs',

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { isTauriRuntime } from '../bridge/desktop';
+  import { findSplit } from '../browser/splits';
   import type { BrowserState } from '../browser/types';
   import { browserStore } from '../stores/browser';
   import Icon from './Icon.svelte';
@@ -46,7 +47,7 @@
       ],
     },
     { label: 'Downloads', shortcut: 'Ctrl+J', action: () => browserStore.openPage('dino://downloads') },
-    { label: state.split.enabled ? 'Close split view' : 'Split view', shortcut: 'Ctrl+\\', divider: true, action: () => browserStore.toggleSplit() },
+    { label: findSplit(state.splits, state.activeTabId) ? 'Separate split view' : 'Split view', shortcut: 'Ctrl+\\', divider: true, action: () => browserStore.toggleSplit() },
     { label: playing ? 'Close dino game' : 'Play dino game', action: onPlay },
     { label: 'Settings', divider: true, action: () => browserStore.openPage('dino://settings') },
     {
@@ -125,11 +126,11 @@
   });
 </script>
 
-<button class="backdrop" tabindex="-1" aria-label="Close menu" onclick={close}></button>
+<button class="menu-backdrop" tabindex="-1" aria-label="Close menu" onclick={close}></button>
 <div class="app-menu" bind:this={menu} role="menu" tabindex="-1" aria-label="Browser menu" onkeydown={keydown}>
   {#if children.length}
-    <div class="frame flyout" bind:this={flyout} style={`top:${flyoutTop}px`} role="menu" aria-label={entries[openIndex].label}>
-      <div class="list">
+    <div class="menu-frame flyout" bind:this={flyout} style={`top:${flyoutTop}px`} role="menu" aria-label={entries[openIndex].label}>
+      <div class="menu-list">
         {#each children as entry}
           {#if entry.divider}<hr />{/if}
           <button role="menuitem" disabled={entry.disabled} onclick={() => choose(entry)}>
@@ -139,8 +140,8 @@
       </div>
     </div>
   {/if}
-  <div class="frame main">
-    <div class="list">
+  <div class="menu-frame main">
+    <div class="menu-list">
       {#each entries as entry, index}
         {#if entry.divider}<hr />{/if}
         <button
@@ -160,18 +161,6 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; z-index: 60; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
   .app-menu { position: fixed; z-index: 61; right: 8px; top: 86px; width: 330px; }
-  /* The frame shows through as a stepped outline around the list. */
-  .frame { padding: 2px; background: var(--secondary); clip-path: var(--pill); }
-  .list { max-height: calc(100vh - 100px); padding: 10px 8px; overflow-y: auto; background: var(--void); clip-path: var(--pill); }
   .flyout { position: absolute; right: calc(100% + 2px); width: 310px; }
-  .list button { width: 100%; min-height: 33px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 5px 10px; border: 0; background: transparent; color: var(--ink); font-size: 15px; text-align: left; clip-path: var(--notch); }
-  .list button:hover:not(:disabled), .list button:focus, .list button.open { outline: 0; background: var(--raised); }
-  .list button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .list button:disabled { color: var(--secondary); cursor: default; }
-  span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  kbd { flex: 0 0 auto; color: var(--muted); font: inherit; font-size: 14px; }
-  button:disabled kbd { color: inherit; }
-  hr { height: 2px; margin: 6px 0; border: 0; background: var(--raised); }
 </style>

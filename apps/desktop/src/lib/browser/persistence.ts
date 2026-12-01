@@ -1,4 +1,6 @@
 import { DEFAULT_SETTINGS, DINO_IDS, THEME_IDS } from './themes';
+import { SEARCH_ENGINES } from './omnibox';
+import { arrangeSplitTabs, cleanSplits } from './splits';
 import { createTab, normalizeTabs } from './tabs';
 import {
   LOCAL_NEW_TAB_URL,
@@ -21,7 +23,7 @@ const MAX_BOOKMARKS = 250;
 const MAX_DOWNLOADS = 100;
 const VALID_THEMES = new Set<string>(THEME_IDS);
 const VALID_DINOS = new Set<string>(DINO_IDS);
-const VALID_ENGINES = new Set(['duckduckgo', 'brave', 'bing']);
+const VALID_ENGINES = new Set(Object.keys(SEARCH_ENGINES));
 
 // Schema 1 used fictional desktop-only IDs. This fixed table preserves each user's
 // selection while moving persisted state to the canonical shared contract.
@@ -164,7 +166,7 @@ export function createDefaultSnapshot(now = Date.now()): BrowserSnapshot {
     bookmarks: [],
     history: [],
     downloads: [],
-    split: { enabled: false, secondaryTabId: null, ratio: 0.5 },
+    splits: [],
   };
 }
 
@@ -181,25 +183,25 @@ export function sanitizeSnapshot(value: unknown, now = Date.now()): BrowserSnaps
   const normalized = normalizeTabs(tabsToRestore, typeof source.activeTabId === 'string' ? source.activeTabId : '', now);
   const cleanList = <T>(raw: unknown, cleaner: (entry: unknown) => T | null, max: number): T[] =>
     Array.isArray(raw) ? raw.map(cleaner).filter((entry): entry is T => entry !== null).slice(0, max) : [];
-  const secondaryTabId = record(source.split)?.secondaryTabId;
-  const hasSecondary = typeof secondaryTabId === 'string'
-    && secondaryTabId !== normalized.activeTabId
-    && normalized.tabs.some((tab) => tab.id === secondaryTabId);
+  // Sessions saved before split pairs have a single `split` that followed the active tab.
+  const oldSplit = record(source.split);
+  const oldPair = oldSplit?.enabled === true
+    ? [{ leftId: normalized.activeTabId, rightId: oldSplit.secondaryTabId, ratio: oldSplit.ratio }]
+    : [];
+  const splits = cleanSplits(source.splits ?? oldPair, normalized.tabs);
+  // Those sessions also saved DuckDuckGo as the default, so move them to Google once.
+  if (oldSplit && settings.searchEngine === 'duckduckgo') settings.searchEngine = 'google';
 
   return {
     schemaVersion: 2,
     onboardingComplete: source.onboardingComplete === true,
     settings,
-    tabs: normalized.tabs,
+    tabs: arrangeSplitTabs(normalized.tabs, splits),
     activeTabId: normalized.activeTabId,
     bookmarks: cleanList(source.bookmarks, cleanBookmark, MAX_BOOKMARKS),
     history: cleanList(source.history, cleanHistory, MAX_HISTORY),
     downloads: cleanList(source.downloads, cleanDownload, MAX_DOWNLOADS),
-    split: {
-      enabled: record(source.split)?.enabled === true && hasSecondary,
-      secondaryTabId: hasSecondary ? secondaryTabId as string : null,
-      ratio: Math.min(0.75, Math.max(0.25, finiteNumber(record(source.split)?.ratio, 0.5))),
-    },
+    splits,
   };
 }
 

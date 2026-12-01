@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 enum class SearchEngine(val displayName: String, val queryTemplate: String) {
-    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q={query}"),
     GOOGLE("Google", "https://www.google.com/search?q={query}"),
+    DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q={query}"),
     BRAVE("Brave", "https://search.brave.com/search?q={query}"),
 }
 
@@ -25,7 +25,7 @@ data class AppSettings(
     val muted: Boolean = false,
     val trackerBlocking: Boolean = true,
     val theme: ThemeId = ThemeId(GeneratedSharedContractFallbacks.DEFAULT_THEME_ID),
-    val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
+    val searchEngine: SearchEngine = SearchEngine.GOOGLE,
     val homepage: String = "",
 )
 
@@ -59,7 +59,7 @@ class SettingsRepository(private val context: Context) {
                         ?: GeneratedSharedContractFallbacks.DEFAULT_THEME_ID
                     ThemeId(canonical)
                 },
-                searchEngine = preferences[Keys.searchEngine].enumOrDefault(SearchEngine.DUCKDUCKGO),
+                searchEngine = preferences[Keys.searchEngine].enumOrDefault(SearchEngine.GOOGLE),
                 homepage = preferences[Keys.homepage].orEmpty(),
             )
         }

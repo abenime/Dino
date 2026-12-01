@@ -24,7 +24,7 @@ export function localPageTitle(url: string): string | null {
 
 export type ThemeId = SharedThemeId;
 export type DinoId = SharedDinosaurId;
-export type SearchEngineId = 'duckduckgo' | 'brave' | 'bing';
+export type SearchEngineId = 'google' | 'duckduckgo' | 'brave' | 'bing';
 export type TabLifecycle = 'active' | 'background' | 'sleeping' | 'discarded';
 export type PanelId = 'menu' | null;
 export type DownloadStatus = 'pending' | 'awaiting-confirmation' | 'downloading' | 'complete' | 'cancelled' | 'failed';
@@ -99,9 +99,11 @@ export interface BrowserSettings {
   showFavorites: boolean;
 }
 
-export interface SplitState {
-  enabled: boolean;
-  secondaryTabId: string | null;
+/** Two tabs shown side by side whenever either one is active. */
+export interface SplitPair {
+  leftId: string;
+  rightId: string;
+  /** Share of the width given to the left tab. */
   ratio: number;
 }
 
@@ -114,13 +116,15 @@ export interface BrowserSnapshot {
   bookmarks: Bookmark[];
   history: HistoryEntry[];
   downloads: DownloadRecord[];
-  split: SplitState;
+  splits: SplitPair[];
 }
 
 export interface BrowserState extends BrowserSnapshot {
   hydrated: boolean;
   panel: PanelId;
   paletteOpen: boolean;
+  /** Tab that is waiting for the user to choose its split partner. */
+  splitPickerTabId: string | null;
   permissionRequest: PermissionRequest | null;
   statusMessage: string;
   replayNonce: number;
@@ -144,6 +148,7 @@ export type BrowserEvent =
   | { type: 'navigation-started'; tabId: string; url: string }
   | { type: 'navigation-completed'; tabId: string; url: string; title?: string }
   | { type: 'navigation-failed'; tabId: string; url: string; reason: string }
+  | { type: 'tab-focused'; tabId: string }
   | { type: 'title-changed'; tabId: string; title: string }
   | { type: 'permission-requested'; request: PermissionRequest }
   | { type: 'download-created'; download: DownloadRecord }

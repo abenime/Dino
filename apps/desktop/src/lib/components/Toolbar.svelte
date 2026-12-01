@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { SEARCH_ENGINES } from '../browser/omnibox';
+  import { findSplit } from '../browser/splits';
   import { browserStore } from '../stores/browser';
   import type { BrowserState, BrowserTab } from '../browser/types';
   import Icon from './Icon.svelte';
 
   export let state: BrowserState;
+  export let onSplit: (event: MouseEvent) => void;
   let omnibox: HTMLInputElement;
   let value = '';
   let trackedId = '';
@@ -12,6 +15,8 @@
 
   $: activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0];
   $: connection = activeTab?.url.startsWith('https:') ? 'secure' : activeTab?.url.startsWith('dino:') ? 'local' : 'insecure';
+  $: inSplit = findSplit(state.splits, state.activeTabId) !== null;
+  $: searchHint = `Search with ${SEARCH_ENGINES[state.settings.searchEngine]} or enter address`;
   $: bookmarked = Boolean(activeTab && state.bookmarks.some((bookmark) => bookmark.url === activeTab.url));
   $: if (activeTab && (activeTab.id !== trackedId || activeTab.url !== trackedUrl)) {
     trackedId = activeTab.id;
@@ -52,14 +57,14 @@
       {:else if connection === 'local'}<Icon name="dino" size={11} />Dino
       {:else}<Icon name="lock" size={11} />{/if}
     </span>
-    <input bind:this={omnibox} bind:value aria-label="Address and search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search the web or type a URL" />
+    <input bind:this={omnibox} bind:value aria-label="Address and search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder={searchHint} />
     {#if activeTab?.blockedCount > 0}<span class="blocked" title="Requests blocked"><Icon name="shield" size={11} />{activeTab.blockedCount} blocked</span>{/if}
+    <button type="button" class:bookmarked={inSplit} aria-label={inSplit ? 'Split view options' : 'Split view'} title={inSplit ? 'Split view options' : 'Split view (Ctrl+\\)'} aria-haspopup={inSplit ? 'menu' : undefined} onclick={onSplit}><Icon name="split" /></button>
     <button type="button" class:bookmarked aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this page'} title={bookmarked ? 'Remove bookmark' : 'Bookmark'} onclick={() => browserStore.toggleBookmark()}><Icon name={bookmarked ? 'starFilled' : 'star'} /></button>
     </div>
   </form>
 
   <div class="shell-actions">
-    <button class:active={state.split.enabled} aria-label="Toggle split view" title="Split view" onclick={() => browserStore.toggleSplit()}><Icon name="split" /></button>
     <button class:active={activeTab?.url === 'dino://downloads'} aria-label="Downloads" title="Downloads (Ctrl+J)" onclick={() => browserStore.openPage('dino://downloads')}><Icon name="download" /></button>
     <button class:active={state.panel === 'menu'} aria-label="Browser menu" title="Menu" aria-haspopup="menu" aria-expanded={state.panel === 'menu'} onclick={() => browserStore.setPanel('menu')}><Icon name="menu" /></button>
   </div>

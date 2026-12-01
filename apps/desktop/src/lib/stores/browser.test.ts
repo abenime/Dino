@@ -153,24 +153,81 @@ describe('browser store native lifecycle coordination', () => {
     test.dispose();
   });
 
-  it('wakes a dormant split secondary and swaps pane roles when it is activated', async () => {
+  it('keeps a split in place while other tabs are used, and wakes both halves on return', async () => {
     const test = await harness();
-    const primaryId = test.state().activeTabId;
-    const secondaryId = test.browserStore.newTab(false);
-    test.browserStore.activateTab(primaryId);
+    const left = test.state().activeTabId;
+    const other = test.browserStore.newTab(false);
+    const right = test.browserStore.newTab(false);
+    test.browserStore.openSplitPicker(left);
+    expect(test.state()).toMatchObject({ activeTabId: left, splitPickerTabId: left });
+
+    test.browserStore.createSplit(left, right);
+    expect(test.state()).toMatchObject({ activeTabId: right, splitPickerTabId: null });
+    expect(test.state().splits).toEqual([{ leftId: left, rightId: right, ratio: 0.5 }]);
+    expect(test.state().tabs.map((tab) => tab.id)).toEqual([left, right, other]);
+
+    test.browserStore.activateTab(other);
+    expect(test.state().splits).toHaveLength(1);
     test.browserStore.runSleepCycle(Date.now() + 2_000_000);
-    await vi.waitFor(() => expect(test.sleepTabs).toHaveBeenCalledWith([secondaryId]));
-
+    await vi.waitFor(() => expect(test.sleepTabs).toHaveBeenCalled());
     test.wakeTab.mockClear();
-    test.browserStore.chooseSplitTab(secondaryId);
-    await vi.waitFor(() => expect(test.wakeTab).toHaveBeenCalledWith(secondaryId, 'dino://newtab', false));
-    expect(test.state().activeTabId).toBe(primaryId);
-    expect(test.state().split.secondaryTabId).toBe(secondaryId);
+    test.browserStore.activateTab(left);
+    await vi.waitFor(() => expect(test.wakeTab).toHaveBeenCalledTimes(2));
+    expect(test.wakeTab.mock.calls.map(([id]) => id).sort()).toEqual([left, right].sort());
+    test.dispose();
+  });
 
-    test.browserStore.activateTab(secondaryId);
-    expect(test.state().activeTabId).toBe(secondaryId);
-    expect(test.state().split.secondaryTabId).toBe(primaryId);
-    expect(test.state().split.enabled).toBe(true);
+  it('follows native focus only between the two halves on screen', async () => {
+    const test = await harness();
+    const left = test.state().activeTabId;
+    const other = test.browserStore.newTab(false);
+    test.browserStore.splitWithNewTab(left);
+    const right = test.state().activeTabId;
+    expect(test.state().splits).toEqual([{ leftId: left, rightId: right, ratio: 0.5 }]);
+    test.emit({ type: 'tab-focused', tabId: left });
+    expect(test.state().activeTabId).toBe(left);
+    test.emit({ type: 'tab-focused', tabId: other });
+    expect(test.state().activeTabId).toBe(left);
+    test.dispose();
+  });
+
+  it('keeps a pending download when focus moves to the other half, but not when leaving the split', async () => {
+    const test = await harness();
+    const decide = vi.spyOn(test.bridge, 'decideDownload').mockResolvedValue(undefined);
+    const left = test.state().activeTabId;
+    const other = test.browserStore.newTab(false);
+    test.browserStore.splitWithNewTab(left);
+    const right = test.state().activeTabId;
+    test.emit({ type: 'download-created', download: { id: 'file', tabId: right, url: 'https://example.com/a', fileName: 'a', isPrivate: false, status: 'awaiting-confirmation', receivedBytes: 0, createdAt: 1 } });
+    test.browserStore.activateTab(left);
+    expect(decide).not.toHaveBeenCalled();
+    test.browserStore.activateTab(other);
+    expect(decide).toHaveBeenCalledWith('file', false);
+    test.dispose();
+  });
+
+  it('swaps, separates, and closes one or both halves', async () => {
+    const test = await harness();
+    const left = test.state().activeTabId;
+    const other = test.browserStore.newTab(false);
+    test.browserStore.splitWithNewTab(left);
+    const right = test.state().activeTabId;
+    test.browserStore.setSplitRatio(0.3);
+    test.browserStore.swapSplit(left);
+    expect(test.state().splits).toEqual([{ leftId: right, rightId: left, ratio: 0.7 }]);
+
+    test.browserStore.separateSplit(left);
+    expect(test.state().splits).toEqual([]);
+    expect(test.state().tabs).toHaveLength(3);
+
+    test.browserStore.createSplit(left, right);
+    test.browserStore.closeTab(right);
+    expect(test.state()).toMatchObject({ activeTabId: left, splits: [] });
+
+    test.browserStore.splitWithNewTab(left);
+    test.browserStore.closeSplit(left);
+    expect(test.state().tabs.map((tab) => tab.id)).toEqual([other]);
+    expect(test.state().splits).toEqual([]);
     test.dispose();
   });
 

@@ -19,7 +19,15 @@ export type OmniboxOutcome =
   | { action: 'search'; query: string; uri: string }
   | { action: 'reject'; reason: OmniboxRejectReason };
 
+export const SEARCH_ENGINES: Readonly<Record<SearchEngineId, string>> = {
+  google: 'Google',
+  duckduckgo: 'DuckDuckGo',
+  brave: 'Brave Search',
+  bing: 'Bing',
+};
+
 const SEARCH_TEMPLATES: Record<SearchEngineId, string> = {
+  google: 'https://www.google.com/search?q={query}',
   duckduckgo: 'https://duckduckgo.com/?q={query}',
   brave: 'https://search.brave.com/search?q={query}',
   bing: 'https://www.bing.com/search?q={query}',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SEARCH_ENGINES } from '../browser/omnibox';
   import { DINOS, THEMES } from '../browser/themes';
   import type { BrowserState, DinoId, SearchEngineId, ThemeId } from '../browser/types';
   import { browserStore } from '../stores/browser';
@@ -31,7 +32,7 @@
 
   <section class="setting-group">
     <div class="section-title"><span>Browsing</span></div>
-    <label class="select-row"><span>Search engine<small>Queries go directly to your provider.</small></span><select value={state.settings.searchEngine} onchange={(event) => browserStore.updateSettings({ searchEngine: event.currentTarget.value as SearchEngineId })}><option value="duckduckgo">DuckDuckGo</option><option value="brave">Brave Search</option><option value="bing">Bing</option></select></label>
+    <label class="select-row"><span>Search engine<small>Queries go directly to your provider.</small></span><select value={state.settings.searchEngine} onchange={(event) => browserStore.updateSettings({ searchEngine: event.currentTarget.value as SearchEngineId })}>{#each Object.entries(SEARCH_ENGINES) as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
     <label class="toggle-row"><span>Block known trackers<small>Shared 18-domain hostname policy, no remote request.</small></span><input type="checkbox" checked={state.settings.blockingEnabled} onchange={(event) => browserStore.updateSettings({ blockingEnabled: event.currentTarget.checked })} /></label>
     <label class="toggle-row"><span>Show bookmarks bar<small>Appears once you have saved a page.</small></span><input type="checkbox" checked={state.settings.showFavorites} onchange={(event) => browserStore.updateSettings({ showFavorites: event.currentTarget.checked })} /></label>
     <label class="toggle-row"><span>Restore session<small>Private tabs are always excluded.</small></span><input type="checkbox" checked={state.settings.restoreSession} onchange={(event) => browserStore.updateSettings({ restoreSession: event.currentTarget.checked })} /></label>

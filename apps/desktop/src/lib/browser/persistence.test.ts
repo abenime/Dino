@@ -62,6 +62,24 @@ describe('browser persistence boundary', () => {
     expect(restored.settings.dinoId).toBe('spinosaurus');
   });
 
+  it('upgrades an old session to a split pair and Google once', () => {
+    const tabs = ['tab-a', 'tab-b', 'tab-c'].map((id) => ({ id, url: 'https://example.com/' }));
+    const old = sanitizeSnapshot({
+      schemaVersion: 2,
+      settings: { searchEngine: 'duckduckgo' },
+      tabs,
+      activeTabId: 'tab-a',
+      split: { enabled: true, secondaryTabId: 'tab-c', ratio: 0.4 },
+    }, 100);
+    expect(old.settings.searchEngine).toBe('google');
+    expect(old.splits).toEqual([{ leftId: 'tab-a', rightId: 'tab-c', ratio: 0.4 }]);
+    expect(old.tabs.map((tab) => tab.id)).toEqual(['tab-a', 'tab-c', 'tab-b']);
+
+    const chosen = persistableSnapshot({ ...old, settings: { ...old.settings, searchEngine: 'duckduckgo' } });
+    expect(chosen.settings.searchEngine).toBe('duckduckgo');
+    expect(chosen.splits).toEqual(old.splits);
+  });
+
   it('rejects unsupported persisted schema versions', () => {
     const restored = sanitizeSnapshot({ schemaVersion: 99, onboardingComplete: true }, 100);
     expect(restored.schemaVersion).toBe(2);

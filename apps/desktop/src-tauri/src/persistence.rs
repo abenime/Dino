@@ -50,7 +50,11 @@ struct BrowserSnapshot {
     bookmarks: Vec<StoredBookmark>,
     history: Vec<StoredHistory>,
     downloads: Vec<StoredDownload>,
-    split: StoredSplit,
+    /// Read from sessions saved before split pairs. The shell no longer writes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    split: Option<StoredSplit>,
+    #[serde(default)]
+    splits: Vec<StoredSplitPair>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -131,6 +135,14 @@ struct StoredSplit {
     ratio: f64,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct StoredSplitPair {
+    left_id: String,
+    right_id: String,
+    ratio: f64,
+}
+
 fn state_directory(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()
@@ -198,7 +210,7 @@ fn validate_snapshot(snapshot: &BrowserSnapshot) -> Result<(), String> {
         || !VALID_DINOS.contains(&snapshot.settings.dino_id.as_str())
         || !matches!(
             snapshot.settings.search_engine.as_str(),
-            "duckduckgo" | "brave" | "bing"
+            "google" | "duckduckgo" | "brave" | "bing"
         )
         || !snapshot.settings.sleep_after_minutes.is_finite()
         || !(1.0..=120.0).contains(&snapshot.settings.sleep_after_minutes)
@@ -302,18 +314,33 @@ fn validate_snapshot(snapshot: &BrowserSnapshot) -> Result<(), String> {
         }
     }
 
-    if !snapshot.split.ratio.is_finite() || !(0.25..=0.75).contains(&snapshot.split.ratio) {
-        return Err("split ratio is invalid".into());
-    }
-    if snapshot.split.enabled {
-        let secondary = snapshot
-            .split
-            .secondary_tab_id
-            .as_deref()
-            .ok_or_else(|| "split view has no secondary tab".to_owned())?;
-        if secondary == snapshot.active_tab_id || !tab_ids.contains(secondary) {
-            return Err("split view refers to an invalid secondary tab".into());
+    if let Some(split) = &snapshot.split {
+        validate_split_ratio(split.ratio)?;
+        if split.enabled {
+            let secondary = split
+                .secondary_tab_id
+                .as_deref()
+                .ok_or_else(|| "split view has no secondary tab".to_owned())?;
+            if secondary == snapshot.active_tab_id || !tab_ids.contains(secondary) {
+                return Err("split view refers to an invalid secondary tab".into());
+            }
         }
+    }
+    let mut paired = HashSet::with_capacity(snapshot.splits.len() * 2);
+    for split in &snapshot.splits {
+        validate_split_ratio(split.ratio)?;
+        for tab_id in [split.left_id.as_str(), split.right_id.as_str()] {
+            if !tab_ids.contains(tab_id) || !paired.insert(tab_id) {
+                return Err("split view refers to a missing or reused tab".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_split_ratio(ratio: f64) -> Result<(), String> {
+    if !ratio.is_finite() || !(0.25..=0.75).contains(&ratio) {
+        return Err("split ratio is invalid".into());
     }
     Ok(())
 }
@@ -444,6 +471,33 @@ mod tests {
     fn typed_state_accepts_the_supported_envelope() {
         let snapshot: BrowserSnapshot = serde_json::from_value(valid_snapshot()).unwrap();
         validate_snapshot(&snapshot).unwrap();
+    }
+
+    #[test]
+    fn split_pairs_need_two_distinct_saved_tabs() {
+        let mut value = valid_snapshot();
+        value.as_object_mut().unwrap().remove("split");
+        value["settings"]["searchEngine"] = Value::from("google");
+        let mut second = value["tabs"][0].clone();
+        second["id"] = Value::from("tab-two");
+        value["tabs"].as_array_mut().unwrap().push(second);
+
+        let pair = serde_json::json!({ "leftId": "tab-one", "rightId": "tab-two", "ratio": 0.5 });
+        value["splits"] = serde_json::json!([pair]);
+        let snapshot: BrowserSnapshot = serde_json::from_value(value.clone()).unwrap();
+        validate_snapshot(&snapshot).unwrap();
+        let saved = serde_json::to_value(&snapshot).unwrap();
+        assert!(saved.get("split").is_none());
+        assert_eq!(saved["splits"], value["splits"]);
+
+        value["splits"] = serde_json::json!([pair, pair]);
+        let reused: BrowserSnapshot = serde_json::from_value(value.clone()).unwrap();
+        assert!(validate_snapshot(&reused).is_err());
+
+        value["splits"] =
+            serde_json::json!([{ "leftId": "tab-one", "rightId": "tab-gone", "ratio": 0.5 }]);
+        let missing: BrowserSnapshot = serde_json::from_value(value).unwrap();
+        assert!(validate_snapshot(&missing).is_err());
     }
 
     #[test]

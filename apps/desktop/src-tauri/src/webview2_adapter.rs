@@ -86,8 +86,9 @@ impl WindowsWebView2Adapter {
                 COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
             };
             use webview2_com::{
-                take_pwstr, DownloadStartingEventHandler, PermissionRequestedEventHandler,
-                ProcessFailedEventHandler, WebResourceRequestedEventHandler,
+                take_pwstr, DownloadStartingEventHandler, FocusChangedEventHandler,
+                PermissionRequestedEventHandler, ProcessFailedEventHandler,
+                WebResourceRequestedEventHandler,
             };
             use windows::core::{Interface, HSTRING, PWSTR};
 
@@ -150,6 +151,29 @@ impl WindowsWebView2Adapter {
                             )?;
                             core.add_WebResourceRequested(&request_handler, &mut request_token)?;
                         }
+
+                        // The shell cannot see clicks inside a native page, so report focus
+                        // to let split view follow the page being used.
+                        let focus_app = app.clone();
+                        let focus_tab_id = tab_id.clone();
+                        let focus_handler =
+                            FocusChangedEventHandler::create(Box::new(move |_sender, _args| {
+                                let _ = focus_app.emit_to(
+                                    "main",
+                                    "browser-event",
+                                    serde_json::json!({
+                                        "type": "tab-focused",
+                                        "tabId": focus_tab_id,
+                                    }),
+                                );
+                                Ok(())
+                            }));
+                        let mut focus_token = 0;
+                        unsafe {
+                            platform
+                                .controller()
+                                .add_GotFocus(&focus_handler, &mut focus_token)?
+                        };
 
                         let failure_app = app.clone();
                         let failure_tab_id = tab_id.clone();

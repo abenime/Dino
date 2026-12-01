@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { rankCommands, type BrowserCommand } from '../browser/commands';
   import { browserStore } from '../stores/browser';
+  import { findSplit } from '../browser/splits';
   import type { BrowserState } from '../browser/types';
   import Icon from './Icon.svelte';
 
@@ -13,7 +14,7 @@
   $: commands = [
     { id: 'new-tab', label: 'New tab', detail: 'Open a new tab', shortcut: 'Ctrl T', keywords: ['tab', 'new'], action: () => browserStore.newTab() },
     { id: 'private-tab', label: 'New private tab', detail: 'History is not saved', shortcut: 'Ctrl Shift N', keywords: ['incognito', 'private'], action: () => browserStore.newTab(true) },
-    { id: 'split', label: state.split.enabled ? 'Close split view' : 'Open split view', detail: 'Place two page surfaces side by side', shortcut: 'Ctrl \\', keywords: ['layout', 'side'], action: () => browserStore.toggleSplit() },
+    { id: 'split', label: findSplit(state.splits, state.activeTabId) ? 'Separate split view' : 'Split view', detail: 'Show two tabs side by side', shortcut: 'Ctrl \\', keywords: ['layout', 'side'], action: () => browserStore.toggleSplit() },
     { id: 'bookmarks', label: 'Bookmarks', detail: `${state.bookmarks.length} saved pages`, keywords: ['favorites', 'star'], action: () => browserStore.openPage('dino://bookmarks') },
     { id: 'history', label: 'History', detail: `${state.history.length} local visits`, shortcut: 'Ctrl H', keywords: ['history', 'visits'], action: () => browserStore.openPage('dino://history') },
     { id: 'downloads', label: 'Downloads', detail: 'Review download activity', shortcut: 'Ctrl J', keywords: ['downloads', 'files'], action: () => browserStore.openPage('dino://downloads') },
