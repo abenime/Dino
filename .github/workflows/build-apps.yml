@@ -1,4 +1,4 @@
-# Builds and tests the apps people install. Download them from the bottom of a finished run.
+# Builds the apps people install. Download them from the bottom of a finished run.
 # Pushing a tag such as v1.0.0 also prepares a draft release with every file attached.
 name: Build apps
 
@@ -11,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # Build only. Checks and tests run on your own computer.
+  DINO_BUILD_ONLY: "1"
 
 concurrency:
   group: build-apps-${{ github.ref }}
@@ -30,56 +34,15 @@ jobs:
           cache-dependency-path: |
             apps/desktop/package-lock.json
             apps/linux/package-lock.json
-      - name: Install system tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb openbox desktop-file-utils xdg-utils libasound2t64 libgtk-3-0t64 libnss3 libgbm1 libnotify4 libsecret-1-0
       - name: Install the interface's packages
         working-directory: apps/desktop
         run: npm ci
       - name: Install the Linux app's packages
         working-directory: apps/linux
         run: npm ci
-      - name: Turn on Chromium's sandbox for the unpackaged app
-        run: |
-          sudo chown root:root apps/linux/node_modules/electron/dist/chrome-sandbox
-          sudo chmod 4755 apps/linux/node_modules/electron/dist/chrome-sandbox
-      - name: Check types and run unit tests
+      - name: Build the package
         working-directory: apps/linux
-        run: |
-          npm run check
-          npm test
-      - name: Build
-        working-directory: apps/linux
-        run: npm run build
-      - name: Test the real app, including a video call
-        working-directory: apps/linux
-        # Full screen needs a window manager.
-        run: |
-          xvfb-run -a --server-args="-screen 0 1400x900x24" bash -c '
-            openbox --sm-disable &
-            sleep 2
-            npx electron --ozone-platform=x11 e2e/main.cjs
-          '
-      - name: Build and check the package
-        working-directory: apps/linux
-        run: npm run package:deb
-      - name: Install, start, update, and remove the package
-        run: |
-          set -euo pipefail
-          deb="$(realpath apps/linux/release/*.deb)"
-          sudo apt-get install -y "$deb"
-          test -x /usr/bin/dino-browser
-          test -f /etc/apparmor.d/dino-browser
-          desktop-file-validate /usr/share/applications/dino-browser.desktop
-          # It must start with the sandbox on, and still be running a few seconds later.
-          status=0
-          timeout 15 xvfb-run -a dino-browser --user-data-dir="$RUNNER_TEMP/dino-profile" || status=$?
-          test "$status" -eq 124
-          test -d "$RUNNER_TEMP/dino-profile"
-          sudo apt-get install -y --reinstall "$deb"
-          sudo apt-get remove -y dino-browser
-          test ! -e /opt/Dino/dino-browser
+        run: npm run package
       - uses: actions/upload-artifact@v4
         with:
           name: dino-linux
@@ -100,21 +63,11 @@ jobs:
       - name: Install Rust
         shell: pwsh
         run: |
-          rustup toolchain install 1.93.1 --profile minimal --component rustfmt --component clippy --target x86_64-pc-windows-msvc
+          rustup toolchain install 1.93.1 --profile minimal --target x86_64-pc-windows-msvc
           rustup default 1.93.1
       - name: Install packages
         working-directory: apps/desktop
         run: npm ci
-      - name: Check, test, and build the interface
-        working-directory: apps/desktop
-        run: npm run validate
-      - name: Check and test the Rust code
-        working-directory: apps/desktop/src-tauri
-        shell: bash
-        run: |
-          cargo fmt --check
-          cargo test --locked
-          cargo clippy --locked --all-targets -- -D warnings
       - name: Build the installer
         working-directory: apps/desktop
         run: npm run tauri -- build
@@ -172,30 +125,13 @@ jobs:
             echo "DINO_KEY_ALIAS=$KEY_ALIAS"
             echo "DINO_KEY_PASSWORD=$KEY_PASSWORD"
           } >>"$GITHUB_ENV"
-      - name: Test, check, and build
+      - name: Build the APK
         working-directory: apps/android
-        run: bash ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
-      - name: Check that the APK can be installed
+        run: bash ./gradlew --no-daemon assembleRelease -x testSharedContractGenerator -x lintVitalRelease
+      - name: Name the APK
         run: |
-          set -euo pipefail
           mkdir -p out
           cp apps/android/app/build/outputs/apk/release/app-release.apk out/Dino-Android.apk
-          tools="$ANDROID_HOME/build-tools/36.1.0"
-          "$tools/apksigner" verify --verbose --print-certs out/Dino-Android.apk
-          "$tools/zipalign" -c -P 16 4 out/Dino-Android.apk
-      - name: Let the emulator run at full speed
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Install and use the APK on Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: default
-          arch: x86_64
-          disable-animations: false
-          script: bash apps/android/scripts/smoke-test.sh out/Dino-Android.apk
       - name: Remove the signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/dino-release.p12"

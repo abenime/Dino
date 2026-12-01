@@ -65,7 +65,7 @@ docs/                       Product operations and engineering guidance
 
 ## Download builds
 
-The **Build apps** workflow builds and tests all three apps whenever `main` or `pixel-browser-redesign` is pushed. Open a finished run in the repository's **Actions** tab and download the files at the bottom: a Windows installer, a Linux `.deb`, and an Android APK.
+The **Build apps** workflow builds all three apps, without running tests, whenever `main` or `pixel-browser-redesign` is pushed. Open a finished run in the repository's **Actions** tab and download the files at the bottom: a Windows installer, a Linux `.deb`, and an Android APK.
 
 Pushing a tag such as `v1.0.0` also creates a **draft** release with all three files, which nobody else can see until you publish it. Tagged builds need the [Android signing key](apps/android/README.md#signing). The Windows installer is not signed, so Windows may show a SmartScreen warning.
 
@@ -132,7 +132,7 @@ cd apps/android
 GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon testDebugUnitTest assembleDebug
 ```
 
-The non-signing release cross-check and CI workflow run:
+To run the full Android checks on your computer:
 
 ```bash
 GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease

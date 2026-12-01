@@ -87,4 +87,4 @@ At the time this document was updated:
 - Windows launch-time child-WebView2 behavior, clean installation, fixture-driven TLS/mixed-content/popups/permissions/downloads, accessibility, private-profile cleanup, and release benchmarks still require a real Windows environment; and
 - Android instrumentation, System WebView/device behavior, private-process cleanup, lifecycle recovery, clean installation, accessibility, and release benchmarks remain unrun. Per user direction, this increment did not start an Android emulator.
 
-GitHub Actions is configured for root checks, complete locked desktop frontend/Rust/NSIS checks on Windows, and Android unit/lint/unsigned-build checks without an emulator. Each app workflow rejects unexpected non-ignored source changes. A workflow configuration, cross-compiled package, or local ignored report is not a retained device-runtime result.
+GitHub Actions only builds the Windows, Linux, and Android apps. It runs no tests, so run the checks locally. A workflow configuration, cross-compiled package, or local ignored report is not a retained device-runtime result.

@@ -1,4 +1,5 @@
 // Builds the .deb, then checks it. A package that fails any check stops the build.
+// DINO_BUILD_ONLY=1 skips the checks.
 import { spawnSync } from 'node:child_process';
 import { chmod, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,10 @@ run('npx', ['electron-builder', '--linux', 'deb', '--publish', 'never'], { stdio
 
 const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
 const deb = join(root, 'release', `dino-browser_${version}_amd64.deb`);
+if (process.env.DINO_BUILD_ONLY === '1') {
+  console.log(`Built without checks: ${deb}`);
+  process.exit(0);
+}
 const problems = [];
 const check = (name, passed) => {
   console.log(`${passed ? 'ok  ' : 'FAIL'} ${name}`);

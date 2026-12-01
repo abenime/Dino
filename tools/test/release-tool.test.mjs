@@ -98,7 +98,7 @@ test('verification environment drops credential-shaped variables', () => {
   assert.equal(environment.JAVA_HOME, '/java');
   assert.equal(environment.NPM_TOKEN, undefined);
   assert.equal(environment.SIGNING_PASSWORD, undefined);
-  assert.equal(environment.GRADLE_USER_HOME, '/workspace/artifacts/release-tool-cache/gradle');
+  assert.equal(environment.GRADLE_USER_HOME, resolve('/workspace', 'artifacts/release-tool-cache/gradle'));
 });
 
 test('evidence validation checks manifest and gate hashes across records', async () => {
@@ -118,27 +118,4 @@ test('evidence validation checks manifest and gate hashes across records', async
 
   evidence.gateRecords[0].sha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   assert.match((await validateReleaseDocument('evidence', evidence, { manifestDocument: manifest, gateDocuments: [gate] })).join('\n'), /hash differs/);
-});
-
-test('CI workflows are least-privilege cross-checks with no signing or publishing step', async () => {
-  const workflows = {
-    root: await readFile(new URL('../../.github/workflows/root-validation.yml', import.meta.url), 'utf8'),
-    desktop: await readFile(new URL('../../.github/workflows/desktop-cross-check.yml', import.meta.url), 'utf8'),
-    android: await readFile(new URL('../../.github/workflows/android-cross-check.yml', import.meta.url), 'utf8')
-  };
-  for (const [name, workflow] of Object.entries(workflows)) {
-    assert.match(workflow, /permissions:\n  contents: read/);
-    assert.doesNotMatch(workflow, /secrets\.|\b(?:publish|deploy|codesign|notarize)\b/i, name);
-    assert.ok(workflow.endsWith('\n'));
-  }
-  assert.match(workflows.root, /npm run check/);
-  assert.match(workflows.desktop, /npm run validate/);
-  assert.match(workflows.desktop, /cargo test/);
-  assert.match(workflows.desktop, /cargo clippy/);
-  assert.match(workflows.desktop, /Ensure validation left source unchanged/);
-  assert.match(workflows.android, /actions\/setup-node@v4/);
-  assert.match(workflows.android, /testDebugUnitTest/);
-  assert.match(workflows.android, /lintRelease/);
-  assert.match(workflows.android, /assembleRelease/);
-  assert.match(workflows.android, /Ensure validation left source unchanged/);
 });

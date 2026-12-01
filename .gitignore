@@ -27,9 +27,12 @@ coverage/
 .kotlin/
 *.salive
 **/build/
+# The Linux app's icons live here.
+!apps/linux/build/
 local.properties
 *.jks
 *.keystore
+*.p12
 
 # Reports and transient benchmark output
 artifacts/

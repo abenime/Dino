@@ -51,7 +51,7 @@ sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
 
 ## Security updates
 
-**Update Electron regularly, and share a new build each time.** Chromium's security fixes arrive through Electron. Dependabot opens weekly update requests. The app does not update itself, so people need to install each new `.deb`.
+**Update Electron regularly, and share a new build each time.** Chromium's security fixes arrive through Electron. The app does not update itself, so people need to install each new `.deb`.
 
 ## Not supported
 

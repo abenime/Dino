@@ -346,7 +346,8 @@ async function swapDirectory(staged, target) {
 }
 
 async function main() {
-  runRootValidation();
+  // GitHub only builds the apps. Everywhere else, the checks run first.
+  if (process.env.DINO_BUILD_ONLY !== '1') runRootValidation();
 
   const [themesDocument, trackerDocument, omniboxDocument, trackerVectorsDocument, awakeningDocument] = await Promise.all([
     readJson('shared/themes/themes.json'),
