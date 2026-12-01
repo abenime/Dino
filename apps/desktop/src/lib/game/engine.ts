@@ -61,7 +61,7 @@ function overlaps(a: { x: number; y: number; width: number; height: number }, b:
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-export function advanceRunner(previous: RunnerState, elapsedSeconds: number, input: RunnerInput): RunnerState {
+export function advanceRunner(previous: RunnerState, elapsedSeconds: number, input: RunnerInput, endless = false): RunnerState {
   if (previous.status !== 'running' || elapsedSeconds <= 0) return previous;
   const dt = Math.min(elapsedSeconds, 0.05);
   let velocityY = previous.velocityY;
@@ -74,7 +74,8 @@ export function advanceRunner(previous: RunnerState, elapsedSeconds: number, inp
   if (playerY === GROUND_Y) velocityY = 0;
 
   const activeSeconds = previous.activeSeconds + dt;
-  const score = Math.min(SCORE_TO_AWAKEN, previous.score + dt * 3.35);
+  const nextScore = previous.score + dt * 3.35;
+  const score = endless ? nextScore : Math.min(SCORE_TO_AWAKEN, nextScore);
   const speed = Math.min(470, 255 + score * 1.45);
   let spawnIn = previous.spawnIn - dt;
   let rng = previous.rng;
@@ -107,7 +108,7 @@ export function advanceRunner(previous: RunnerState, elapsedSeconds: number, inp
 
   return {
     ...previous,
-    status: collided ? 'dead' : score >= SCORE_TO_AWAKEN ? 'complete' : 'running',
+    status: collided ? 'dead' : !endless && score >= SCORE_TO_AWAKEN ? 'complete' : 'running',
     score,
     activeSeconds,
     speed,

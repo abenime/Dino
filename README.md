@@ -2,7 +2,7 @@
 
 Dino is a Windows-first browser shell with an Android companion. A short original pixel runner unlocks the browser on first launch, then reveals direct, readable browser controls. Dino uses maintained platform web engines instead of shipping a custom engine: Microsoft WebView2 on Windows and Android System WebView on Android.
 
-Dino's artwork and game are original. The project is not affiliated with or endorsed by Google or the Chrome Dino game.
+The browser layout and default dark palette are inspired by Google Chrome. Dino's sprites, icons, scenery, and runner game are original; no Google or Chrome artwork is included. The project is not affiliated with or endorsed by Google. The interface font is [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), used under the SIL Open Font License 1.1.
 
 ## Repository status
 
@@ -59,7 +59,7 @@ tools/                      Dependency-free Node.js validators and tests
 docs/                       Product operations and engineering guidance
 ```
 
-`dino.txt` is the unchanged project-intent record. It is not generated input.
+`dino.txt` is an optional project-intent record. When present, validation checks that it is unchanged.
 
 ## Validate the shared foundation
 

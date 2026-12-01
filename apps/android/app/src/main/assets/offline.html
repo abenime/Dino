@@ -3,13 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'">
   <title>Offline</title>
-  <style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#121412;color:#ecf3e9;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}main{width:min(620px,100%)}h1{font:700 28px monospace;color:#ffba6b}p{color:#aeb8aa}canvas{width:100%;height:180px;border:2px solid #586055;background:#191d18;image-rendering:pixelated;touch-action:manipulation}button{width:100%;padding:14px;margin-top:12px;border:0;background:#ffba6b;color:#211408;font-weight:800}small{display:block;margin-top:12px;color:#7e887a}</style>
+  <style>@font-face{font-family:Pixelify;src:url(/assets/fonts/PixelifySans.ttf)}:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#202124;color:#e8eaed;font:18px/1.45 Pixelify,system-ui,sans-serif;overflow-x:hidden}p{margin:0;color:#9aa0a6}main{max-width:600px;margin:0 auto;padding:14vh 28px 40px}.dino{display:none}canvas{display:block;width:100%;margin-bottom:28px;image-rendering:pixelated;touch-action:manipulation}h1{margin:0 0 10px;font-size:26px;font-weight:500;line-height:1.2}</style>
 </head>
-<body><main><h1>NO SIGNAL // KEEP RUNNING</h1><p>The page could not be reached. Tap the field to jump while the connection recovers.</p><canvas id="g" width="600" height="180" aria-label="Offline dinosaur runner"></canvas><button id="jump">JUMP</button><small>Reload from the browser toolbar when you are back online.</small></main>
+<body><main><canvas id="g" width="300" height="120" role="img" aria-label="Dinosaur runner. Tap to jump."></canvas><svg class="dino" viewBox="0 0 32 20" shape-rendering="crispEdges" aria-hidden="true"><path fill="#FFFFFF" d="M20,0h8v1h-8zM19,1h1v1h-1zM28,1h1v1h-1zM18,2h1v1h-1zM29,2h1v1h-1zM30,3h1v1h-1zM17,5h1v1h-1zM16,6h1v1h-1zM1,7h1v1h-1zM15,7h1v1h-1zM0,8h1v1h-1zM2,8h1v1h-1zM3,9h1v1h-1zM11,9h2v1h-2zM4,10h2v1h-2zM8,10h3v1h-3zM6,11h2v1h-2zM22,11h2v1h-2zM21,13h2v1h-2zM16,19h2v1h-2z"/><path fill="#BEBEBE" d="M20,1h8v1h-8zM19,2h3v1h-3zM24,2h5v1h-5zM18,3h4v1h-4zM24,3h6v1h-6zM18,4h13v1h-13zM18,5h13v1h-13zM17,6h4v1h-4zM16,7h4v1h-4zM1,8h1v1h-1zM15,8h5v1h-5zM0,9h3v1h-3zM14,9h3v1h-3zM18,9h2v1h-2zM1,10h3v1h-3zM12,10h2v1h-2zM15,10h3v1h-3zM19,10h1v1h-1zM2,11h4v1h-4zM8,11h4v1h-4zM13,11h2v1h-2zM16,11h4v1h-4zM4,12h15v1h-15zM23,12h1v1h-1zM6,13h12v1h-12zM11,14h6v1h-6zM22,14h1v1h-1zM13,15h4v1h-4zM14,16h3v1h-3zM14,17h2v1h-2zM14,18h2v1h-2zM14,19h2v1h-2z"/><path fill="#FFFFFF" d="M22,2h1v1h-1zM21,6h1v1h-1zM23,6h1v1h-1zM25,6h1v1h-1zM27,6h1v1h-1zM24,12h1v1h-1zM23,14h1v1h-1zM12,19h1v1h-1zM18,19h1v1h-1z"/><path fill="#17181B" d="M23,2h1v1h-1zM22,3h2v1h-2z"/><path fill="#EBEBEB" d="M22,6h1v1h-1zM24,6h1v1h-1zM26,6h1v1h-1zM28,6h1v1h-1zM20,7h2v1h-2zM20,8h7v1h-7zM20,9h3v1h-3zM20,10h2v1h-2zM20,11h2v1h-2zM19,12h2v1h-2zM18,13h2v1h-2zM17,14h2v1h-2z"/><path fill="#6E6E6E" d="M14,8h1v1h-1zM13,9h1v1h-1zM17,9h1v1h-1zM11,10h1v1h-1zM14,10h1v1h-1zM18,10h1v1h-1zM12,11h1v1h-1zM15,11h1v1h-1z"/><path fill="#6E6E6E" d="M8,14h3v1h-3zM9,15h3v1h-3zM10,16h2v1h-2zM9,17h2v1h-2zM9,18h2v1h-2zM9,19h3v1h-3z"/></svg><h1>This page can't be reached</h1><p>Check your connection, then reload from the address bar. Tap the dino to jump while you wait.</p></main>
 <script>
-const c=document.querySelector('#g'),x=c.getContext('2d'),b=document.querySelector('#jump');let y=126,v=0,o=600,s=0,last=0;
-function jump(){if(y>=126)v=-8} b.onclick=jump;c.onclick=jump;
-function frame(t){const d=Math.min(32,t-last)/16.67;last=t;v+=.55*d;y=Math.min(126,y+v*d);if(y===126)v=0;o-=5*d;if(o<-18){o=600;s++}x.fillStyle='#191d18';x.fillRect(0,0,600,180);x.fillStyle='#596455';x.fillRect(0,154,600,3);x.fillStyle='#ffba6b';x.fillRect(55,y,30,28);x.fillRect(73,y-10,22,16);x.fillStyle='#191d18';x.fillRect(87,y-6,4,4);x.fillStyle='#d76464';x.fillRect(o,130,16,24);x.fillStyle='#ecf3e9';x.font='16px monospace';x.fillText('RUN '+String(s).padStart(3,'0'),470,24);requestAnimationFrame(frame)}requestAnimationFrame(frame);
-</script></body></html>
+const c=document.querySelector('#g'),x=c.getContext('2d'),art=[...document.querySelectorAll('.dino path')].map(p=>[p.getAttribute('fill'),new Path2D(p.getAttribute('d'))]);
+const cap=['..rrrr..','.rwrrwr.','rrrrrrrr','rwrrrrwr','...ww...','...ww...','..wwww..'],ink={r:'#8a8a8a',w:'#ffffff'},GROUND=100;
+let y=0,v=0,o=300,s=0,last=0;
+c.onclick=()=>{if(y===0)v=5};
+function frame(t){
+  const d=Math.min(32,t-last)/16.67;last=t;
+  v-=.28*d;y=Math.max(0,y+v*d);if(y===0)v=0;
+  o-=2.4*d;
+  if(o<44&&o>14&&y<12){o=300;s=0}else if(o<-16){o=300;s++}
+  x.clearRect(0,0,300,120);
+  x.fillStyle='#bdbdbd';x.fillRect(0,GROUND,300,2);
+  x.fillStyle='#4a4a4a';x.fillRect(0,GROUND+2,300,18);
+  x.save();x.translate(10,Math.round(GROUND-40-y));x.scale(2,2);for(const[f,p]of art){x.fillStyle=f;x.fill(p)}x.restore();
+  cap.forEach((r,i)=>[...r].forEach((k,j)=>{if(ink[k]){x.fillStyle=ink[k];x.fillRect(Math.round(o)+j*2,GROUND-14+i*2,2,2)}}));
+  x.fillStyle='#9aa0a6';x.font='16px Pixelify, sans-serif';x.textAlign='right';x.fillText('Score '+s,296,18);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body>
+</html>

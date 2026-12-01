@@ -6,7 +6,7 @@ All SVG files in this directory were drawn for Dino from integer-aligned geometr
 
 ### Themes
 
-- **Haunted Graveyard:** moon, fog, crooked stones, cross marker, and bare tree in violet neutrals.
+- **Midnight Dark** (`haunted-graveyard`, the stable ID is kept so saved settings still load): stepped charcoal hills, a blue pixel moon, and a grass strip.
 - **Cursed Jungle:** mirrored leaf masses, hooked vines, watching eyes, and dark water in layered greens.
 - **Meteor Wasteland:** diagonal meteor, fire trail, red ridge, rocks, and crater.
 - **Fossil Laboratory:** illuminated specimen case, articulated bones, tiled bench, and instrument panel.
@@ -14,7 +14,9 @@ All SVG files in this directory were drawn for Dino from integer-aligned geometr
 
 ### Dinosaurs
 
-The eight dinosaur files use distinct proportions and identifying silhouettes: Tyrannosaurus has a large jaw and small arms; Triceratops has a frill and three horns; Velociraptor has a lean tail and raised sickle claw; Stegosaurus has plates and tail spikes; Ankylosaurus has armor and a club; Spinosaurus has a tall sail and long snout; Parasaurolophus has a swept crest; Brachiosaurus has an elevated neck and pillar legs.
+The eight dinosaur files use distinct proportions and identifying silhouettes: Tyrannosaurus is black and white with a large jaw and small arms; Triceratops has a frill and three horns; Velociraptor has a lean tail and raised sickle claw; Stegosaurus has plates and tail spikes; Ankylosaurus has armor and a club; Spinosaurus has a tall sail and long snout; Parasaurolophus has a swept crest; Brachiosaurus has an elevated neck and pillar legs.
+
+The dinosaur SVGs are generated from the hand-drawn grids in `tools/generate-pixel-art.mjs`; edit a grid there and rerun the script rather than editing the SVG output.
 
 ## Safety and rendering contract
 

@@ -1,18 +1,27 @@
 package dev.dino.browser.ui.theme
 
 import android.app.Activity
+import android.content.res.AssetManager
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
@@ -30,13 +39,46 @@ val LocalDinoStyle = staticCompositionLocalOf {
     DinoStyle(Color(0x334C6A49), Color(0xFFE57373), Color(0xFFFFE08A), true)
 }
 
-private val DinoTypography = Typography(
-    headlineLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Black, fontSize = 30.sp),
-    headlineSmall = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 22.sp),
-    titleLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 20.sp),
-    titleMedium = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp),
-    labelLarge = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+private val DinoShapes = Shapes(
+    extraSmall = RoundedCornerShape(0.dp),
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp),
 )
+
+@OptIn(ExperimentalTextApi::class)
+private fun pixelTypography(assets: AssetManager): Typography {
+    val family = FontFamily(
+        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { weight ->
+            Font(
+                path = "fonts/PixelifySans.ttf",
+                assetManager = assets,
+                weight = weight,
+                variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+            )
+        },
+    )
+    fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+        TextStyle(fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+    return Typography(
+        displayLarge = style(48, 54, FontWeight.Bold),
+        displayMedium = style(40, 46, FontWeight.Bold),
+        displaySmall = style(34, 40, FontWeight.Bold),
+        headlineLarge = style(32, 38, FontWeight.Bold),
+        headlineMedium = style(28, 34, FontWeight.Medium),
+        headlineSmall = style(22, 28, FontWeight.Medium),
+        titleLarge = style(20, 26, FontWeight.Medium),
+        titleMedium = style(17, 23, FontWeight.Medium),
+        titleSmall = style(15, 20, FontWeight.Medium),
+        bodyLarge = style(17, 24),
+        bodyMedium = style(15, 21),
+        bodySmall = style(14, 19),
+        labelLarge = style(16, 20, FontWeight.Medium),
+        labelMedium = style(14, 18),
+        labelSmall = style(13, 17),
+    )
+}
 
 @Composable
 fun DinoTheme(theme: ThemeDefinition, content: @Composable () -> Unit) {
@@ -59,7 +101,18 @@ fun DinoTheme(theme: ThemeDefinition, content: @Composable () -> Unit) {
         onSurfaceVariant = palette.textMuted.asColor(),
         error = palette.danger.asColor(),
         onError = background,
-        outline = palette.focus.asColor(),
+        primaryContainer = palette.surfaceRaised.asColor(),
+        onPrimaryContainer = text,
+        secondaryContainer = palette.surfaceRaised.asColor(),
+        onSecondaryContainer = text,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = surface,
+        surfaceContainer = surface,
+        surfaceContainerHigh = palette.surfaceRaised.asColor(),
+        surfaceContainerHighest = palette.surfaceRaised.asColor(),
+        surfaceTint = surface,
+        outline = palette.textMuted.asColor(),
+        outlineVariant = palette.secondary.asColor(),
     )
     val style = DinoStyle(
         grid = palette.secondary.asColor().copy(alpha = .35f),
@@ -67,18 +120,20 @@ fun DinoTheme(theme: ThemeDefinition, content: @Composable () -> Unit) {
         focus = palette.focus.asColor(),
         pixelCorners = true,
     )
+    val assets = LocalContext.current.assets
+    val typography = remember(assets) { pixelTypography(assets) }
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
-        window.statusBarColor = scheme.surface.toArgb()
-        window.navigationBarColor = scheme.surface.toArgb()
+        window.statusBarColor = scheme.surfaceVariant.toArgb()
+        window.navigationBarColor = scheme.surfaceVariant.toArgb()
         val controller = WindowCompat.getInsetsController(window, view)
         val light = background.relativeLuminance() > .5f
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalDinoStyle provides style) {
-        MaterialTheme(colorScheme = scheme, typography = DinoTypography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = DinoShapes, content = content)
     }
 }
 

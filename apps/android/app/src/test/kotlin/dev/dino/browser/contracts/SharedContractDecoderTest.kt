@@ -44,7 +44,7 @@ class SharedContractDecoderTest {
 
     @Test
     fun `invalid theme content fails closed`() {
-        val changed = GeneratedSharedContractFallbacks.themesJsonText().replace("#100D1C", "#100d1c").encodeToByteArray()
+        val changed = GeneratedSharedContractFallbacks.themesJsonText().replace("#8AB4F8", "#8ab4f8").encodeToByteArray()
         val result = SharedContractDecoder.loadThemes(changed) as ContractLoadResult.Fallback
         assertEquals(ContractIssue.INVALID_CONTENT, result.issue)
     }

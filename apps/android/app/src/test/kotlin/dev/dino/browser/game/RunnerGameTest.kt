@@ -24,6 +24,21 @@ class RunnerGameTest {
     }
 
     @Test
+    fun `endless play passes 100 then keeps the best score after a hit`() {
+        var state = RunnerState(score = 99.9f, obstacleX = .8f, endless = true)
+        state = RunnerGame.tick(state, .05f)
+        assertEquals(RunnerPhase.RUNNING, state.phase)
+        state = RunnerGame.tick(state.copy(score = 120f, obstacleX = .2f), .01f)
+        assertEquals(RunnerPhase.HIT, state.phase)
+        assertEquals(120, state.best)
+        repeat(20) { if (state.phase == RunnerPhase.HIT) state = RunnerGame.tick(state, .05f) }
+        assertEquals(RunnerPhase.RUNNING, state.phase)
+        assertEquals(0, state.displayedScore)
+        assertEquals(120, state.best)
+        assertFalse(state.copy(activeSeconds = 60f).canSkip)
+    }
+
+    @Test
     fun `three collisions offer skip and skip unlocks`() {
         var state = RunnerState()
         repeat(3) {

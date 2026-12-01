@@ -8,19 +8,17 @@
 </script>
 
 <section class="offline">
-  <DinoAvatar {dinoId} size={126} />
-  <span class="code">ERR_DEAD_SIGNAL</span>
-  <h1>The trail went cold.</h1>
-  <p>Dino could not reach this page. Check the connection, then wake the signal again.</p>
-  <button class="primary" onclick={onRetry}>Retry last route</button>
-  <small>{tab.displayUrl}</small>
+  <DinoAvatar {dinoId} size={192} />
+  <h1>This page can't be reached</h1>
+  <p>Dino couldn't load {tab.displayUrl || 'this page'}. Check your connection and try again, or press Space to play.</p>
+  <span class="code">PAGE_UNREACHABLE</span>
+  <button class="primary" onclick={onRetry}>Reload</button>
 </section>
 
 <style>
-  .offline { height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; padding: 30px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 8%, transparent), transparent 35%), var(--void); }
-  .code { margin-top: 20px; color: var(--danger); font: 700 8px/1 var(--pixel); letter-spacing: .15em; }
-  h1 { margin: 12px 0 8px; font: 700 34px/1 var(--display); }
-  p { max-width: 440px; color: var(--muted); font-size: 13px; line-height: 1.55; }
-  button { margin-top: 12px; padding: 10px 16px; }
-  small { margin-top: 14px; color: var(--muted); }
+  .offline { height: 100%; display: grid; place-content: center; justify-items: start; padding: 30px; background: var(--void); }
+  h1 { margin: 26px 0 10px; font-size: 28px; font-weight: 500; }
+  p { max-width: 480px; margin: 0 0 12px; color: var(--muted); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+  .code { color: var(--secondary); color: color-mix(in srgb, var(--muted) 80%, var(--secondary)); font-size: 13px; }
+  button { margin-top: 24px; padding: 11px 22px; }
 </style>

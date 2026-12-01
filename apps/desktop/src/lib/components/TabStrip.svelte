@@ -1,12 +1,21 @@
 <script lang="ts">
   import { browserStore } from '../stores/browser';
   import type { BrowserState } from '../browser/types';
+  import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL } from '../browser/types';
+  import { getDino } from '../browser/themes';
   import Icon from './Icon.svelte';
+  import SiteTile from './SiteTile.svelte';
+  import WindowControls from './WindowControls.svelte';
 
   export let state: BrowserState;
+  export let playing = false;
+  export let onPlay: () => void;
+
+  $: activeTab = state.tabs.find((tab) => tab.id === state.activeTabId);
 </script>
 
-<nav class="tab-strip" aria-label="Open tabs">
+<nav class="tab-strip" aria-label="Open tabs" data-tauri-drag-region>
+  <button class="brand" class:playing aria-label={playing ? 'Close the dino game' : 'Play the dino game'} title={playing ? 'Close game' : 'Play dino game'} aria-pressed={playing} onclick={onPlay}><img src={getDino(state.settings.dinoId).assetUrl} alt="" draggable="false" /></button>
   <div class="tabs">
     {#each state.tabs as tab (tab.id)}
       <button
@@ -19,13 +28,14 @@
         role="tab"
         aria-selected={tab.id === state.activeTabId}
       >
-        <span class="favicon" class:loading={tab.loading}>
-          {#if tab.lifecycle === 'sleeping'}<Icon name="sleep" size={12} />
-          {:else if tab.isPrivate}<Icon name="private" size={12} />
-          {:else}<span>{tab.title.slice(0, 1).toUpperCase()}</span>{/if}
+        <span class="favicon">
+          {#if tab.loading}<span class="spinner"></span>
+          {:else if tab.lifecycle === 'sleeping'}<Icon name="sleep" size={11} />
+          {:else if tab.isPrivate}<Icon name="private" size={11} />
+          {:else if tab.url === LOCAL_NEW_TAB_URL || tab.url === LOCAL_OFFLINE_URL}<Icon name="dino" size={11} />
+          {:else}<SiteTile title={tab.title} />{/if}
         </span>
         <span class="tab-title">{tab.title}</span>
-        {#if tab.isPrivate}<span class="private-dot" aria-label="Private tab"></span>{/if}
         <span
           class="tab-close"
           role="button"
@@ -33,32 +43,52 @@
           aria-label={`Close ${tab.title}`}
           onclick={(event) => { event.stopPropagation(); browserStore.closeTab(tab.id); }}
           onkeydown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); browserStore.closeTab(tab.id); } }}
-        ><Icon name="close" size={12} /></span>
+        ><Icon name="close" size={11} /></span>
       </button>
     {/each}
   </div>
   <button class="new-tab" aria-label="New tab" title="New tab (Ctrl+T); Shift-click for private" onclick={(event) => browserStore.newTab(event.shiftKey)}>
-    <Icon name="plus" size={16} />
+    <Icon name="plus" size={11} />
   </button>
+  <div class="drag-space" data-tauri-drag-region></div>
+  {#if activeTab?.isPrivate}<span class="private-badge"><Icon name="private" size={11} />Private</span>{/if}
+  <WindowControls />
 </nav>
 
 <style>
-  .tab-strip { height: 38px; min-width: 0; display: flex; align-items: end; background: color-mix(in srgb, var(--surface) 89%, var(--void)); border-bottom: 1px solid var(--void); padding: 4px 8px 0; }
-  .tabs { min-width: 0; flex: 1; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  .tab { position: relative; min-width: 116px; max-width: 220px; height: 33px; flex: 1 1 180px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--muted); background: transparent; overflow: hidden; }
-  .tab:hover { background: color-mix(in srgb, var(--raised) 70%, transparent); color: var(--ink); }
-  .tab.active { background: var(--raised); color: var(--ink); border-color: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .tab.active::before { content: ''; position: absolute; left: 7px; right: 7px; top: -1px; height: 2px; background: var(--accent); box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 60%, transparent); }
-  .tab.secondary { box-shadow: inset 0 -2px var(--accent2); }
-  .tab.private { background-image: linear-gradient(110deg, color-mix(in srgb, var(--accent2) 7%, transparent), transparent); }
-  .favicon { width: 17px; height: 17px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 3px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent); font: 700 8px/1 var(--pixel); }
-  .favicon.loading { border-radius: 50%; border: 2px solid var(--surface); border-top-color: var(--accent); background: transparent; animation: spin .7s steps(8) infinite; }
-  .tab-title { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; font-size: 11px; }
-  .tab-close { width: 18px; height: 18px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 3px; opacity: 0; }
-  .tab:hover .tab-close, .tab.active .tab-close { opacity: .75; }
-  .tab-close:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); opacity: 1; }
-  .private-dot { width: 4px; height: 4px; background: var(--accent2); }
-  .new-tab { width: 32px; height: 31px; margin-left: 4px; display: grid; place-items: center; background: transparent; border: 0; color: var(--muted); }
-  .new-tab:hover { color: var(--accent); background: var(--raised); }
+  .tab-strip { height: 42px; min-width: 0; flex: 0 0 auto; display: flex; align-items: stretch; background: var(--void); user-select: none; }
+  .brand { width: 42px; height: 32px; flex: 0 0 auto; align-self: center; margin-left: 6px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; clip-path: var(--notch); }
+  .brand:hover, .brand.playing { background: var(--hover); }
+  .brand img { width: 32px; height: 20px; image-rendering: pixelated; pointer-events: none; }
+  .tabs { min-width: 0; flex: 0 1 auto; display: flex; padding: 8px 8px 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { position: relative; z-index: 0; width: 232px; min-width: 84px; height: 34px; flex: 0 1 232px; display: flex; align-items: center; gap: 9px; padding: 0 8px 2px 14px; border: 0; color: var(--muted); background: transparent; font-size: 13px; }
+  /* Tab shape: stepped shoulders on top, stepped feet flowing into the toolbar. */
+  .tab::before { content: ''; position: absolute; z-index: -1; inset: 0 -8px; clip-path: polygon(
+    0 100%, 0 calc(100% - 2px), 4px calc(100% - 2px), 4px calc(100% - 4px), 6px calc(100% - 4px), 6px calc(100% - 8px), 8px calc(100% - 8px),
+    8px 8px, 10px 8px, 10px 4px, 12px 4px, 12px 2px, 16px 2px, 16px 0,
+    calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 12px) 2px, calc(100% - 12px) 4px, calc(100% - 10px) 4px, calc(100% - 10px) 8px, calc(100% - 8px) 8px,
+    calc(100% - 8px) calc(100% - 8px), calc(100% - 6px) calc(100% - 8px), calc(100% - 6px) calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) calc(100% - 2px), 100% calc(100% - 2px), 100% 100%); }
+  .tab:hover { color: var(--ink); }
+  .tab:hover:not(.active)::before { inset: 0 0 4px; background: var(--hover); clip-path: var(--notch); }
+  .tab.active { z-index: 1; color: var(--ink); }
+  .tab.active::before { background: var(--raised); }
+  .tab:not(.active) + .tab:not(.active)::after { content: ''; position: absolute; left: -1px; top: 8px; width: 2px; height: 14px; background: var(--secondary); }
+  .tab:hover::after, .tab:hover + .tab::after { opacity: 0; }
+  .tab.secondary .tab-title { text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
+  .favicon { width: 16px; height: 16px; flex: 0 0 auto; display: grid; place-items: center; }
+  .spinner { width: 12px; height: 12px; background:
+    linear-gradient(var(--accent) 0 0) 4px 0 / 4px 4px no-repeat,
+    linear-gradient(var(--accent) 0 0) 8px 4px / 4px 4px no-repeat,
+    linear-gradient(var(--secondary) 0 0) 4px 8px / 4px 4px no-repeat,
+    linear-gradient(var(--secondary) 0 0) 0 4px / 4px 4px no-repeat; animation: spin .8s steps(4) infinite; }
+  .tab-title { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+  .tab-close { width: 20px; height: 20px; flex: 0 0 auto; display: grid; place-items: center; clip-path: var(--notch); opacity: 0; }
+  .tab:hover .tab-close, .tab.active .tab-close, .tab-close:focus-visible { opacity: 1; }
+  .tab-close:hover { background: var(--hover); }
+  .new-tab { width: 30px; height: 30px; flex: 0 0 auto; margin-top: 7px; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--ink); clip-path: var(--notch); }
+  .new-tab:hover { background: var(--hover); }
+  .drag-space { min-width: 40px; flex: 1; }
+  .private-badge { align-self: center; display: flex; align-items: center; gap: 8px; margin-right: 10px; padding: 6px 12px; background: var(--raised); color: var(--ink); clip-path: var(--notch); font-size: 13px; }
   @keyframes spin { to { transform: rotate(1turn); } }
 </style>

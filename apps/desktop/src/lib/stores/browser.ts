@@ -55,7 +55,7 @@ function titleForUrl(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
   } catch {
-    return url === LOCAL_NEW_TAB_URL ? 'New haunt' : 'Untitled';
+    return url === LOCAL_NEW_TAB_URL ? 'New tab' : 'Untitled';
   }
 }
 
@@ -65,7 +65,7 @@ const initial: BrowserState = {
   panel: null,
   paletteOpen: false,
   permissionRequest: null,
-  statusMessage: 'Waking the crypt…',
+  statusMessage: '',
   replayNonce: 0,
 };
 

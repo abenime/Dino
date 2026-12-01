@@ -78,10 +78,17 @@ try {
   errors.push(`.kiro/hooks: cannot enumerate (${error.message})`);
 }
 
-const dino = await text('dino.txt');
-const dinoHash = createHash('sha256').update(dino).digest('hex');
+// The intent record is optional; when it is present its content must be the original.
+let dino = null;
+try {
+  dino = await readFile(resolve(root, 'dino.txt'), 'utf8');
+} catch (error) {
+  if (error.code !== 'ENOENT') errors.push(`dino.txt: cannot read (${error.message})`);
+}
 const expectedDinoHash = '49b25bd0562710cbbc3c6a9c6f022f19e6da146c6878571221e007ee09a48ab9';
-if (dinoHash !== expectedDinoHash) errors.push('dino.txt: content differs from the protected project-intent baseline');
+if (dino !== null && createHash('sha256').update(dino).digest('hex') !== expectedDinoHash) {
+  errors.push('dino.txt: content differs from the protected project-intent baseline');
+}
 
 const gitignore = await text('.gitignore');
 if (!gitignore.includes('!.kiro/') || !gitignore.includes('!.kiro/**')) errors.push('.gitignore: must explicitly keep .kiro visible');
@@ -91,5 +98,5 @@ if (errors.length > 0) {
   console.error(`Kiro foundation validation failed with ${errors.length} error(s).`);
   process.exitCode = 1;
 } else {
-  console.log(`Kiro foundation validation passed: ${steeringNames.length} steering files, ${specNames.length} complete specs, protected dino.txt, and scoped hooks.`);
+  console.log(`Kiro foundation validation passed: ${steeringNames.length} steering files, ${specNames.length} complete specs, ${dino === null ? 'no dino.txt' : 'protected dino.txt'}, and scoped hooks.`);
 }

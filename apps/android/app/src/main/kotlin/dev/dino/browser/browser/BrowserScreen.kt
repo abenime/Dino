@@ -20,45 +20,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Computer
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tab
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -79,10 +54,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
@@ -93,7 +75,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dino.browser.contracts.ThemeCatalog
 import dev.dino.browser.contracts.ThemeId
 import dev.dino.browser.data.SearchEngine
+import dev.dino.browser.game.DinoFreePlay
 import dev.dino.browser.ui.dino.DinoGlyph
+import dev.dino.browser.ui.pixel.PixelIcons
+import dev.dino.browser.ui.pixel.PixelShape
 import kotlinx.coroutines.flow.collectLatest
 
 enum class BrowserPanel { TABS, BOOKMARKS, HISTORY, SETTINGS }
@@ -127,6 +112,7 @@ fun BrowserScreen(
     val omniboxState = if (viewModel.privateMode) remember { mutableStateOf("") } else rememberSaveable { mutableStateOf("") }
     var omnibox by omniboxState
     var omniboxFocused by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<BrowserPanel?>(null) }
     var findOpen by remember { mutableStateOf(false) }
@@ -144,6 +130,7 @@ fun BrowserScreen(
         if (!omniboxFocused) omnibox = if (DinoPages.isLocal(page.url)) "" else page.url
     }
     LaunchedEffect(tabs.activeTabId, page.url) {
+        playing = false
         findOpen = false
         findText = ""
         runtime.clearFind()
@@ -185,9 +172,10 @@ fun BrowserScreen(
         panel = null
     }
 
-    BackHandler(enabled = panel != null || findOpen || page.canGoBack) {
+    BackHandler(enabled = playing || panel != null || findOpen || page.canGoBack) {
         when {
             panel != null -> panel = null
+            playing -> playing = false
             findOpen -> { findOpen = false; runtime.clearFind() }
             page.canGoBack -> runtime.goBack()
         }
@@ -199,13 +187,13 @@ fun BrowserScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            Column(Modifier.statusBarsPadding().background(MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.background(MaterialTheme.colorScheme.surfaceVariant).statusBarsPadding()) {
                 if (viewModel.privateMode) {
                     Row(
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(PixelIcons.Private, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Private browsing avoids Dino-managed durable history", style = MaterialTheme.typography.labelSmall)
                     }
@@ -214,33 +202,28 @@ fun BrowserScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
+                    IconButton(onClick = {
+                        focusManager.clearFocus()
+                        playing = !playing
+                    }) {
+                        themeCatalog.dinosaurs.firstOrNull { it.id.value == "tyrannosaurus" }?.let { mascot ->
+                            DinoGlyph(mascot, Modifier.size(width = 40.dp, height = 25.dp))
+                        }
+                    }
+                    Omnibox(
                         value = omnibox,
+                        url = page.url,
+                        loading = page.loading,
+                        focused = omniboxFocused,
                         onValueChange = { omnibox = it.take(MAX_OMNIBOX_LENGTH) },
-                        modifier = Modifier.weight(1f).onFocusChanged { omniboxFocused = it.isFocused },
-                        placeholder = { Text("Search or enter address") },
-                        leadingIcon = {
-                            Icon(
-                                if (page.url.startsWith("https://")) Icons.Default.Lock else Icons.Default.Search,
-                                contentDescription = null,
-                                tint = if (page.url.startsWith("https://")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { if (page.loading) runtime.stop() else runtime.reload() }) {
-                                Icon(if (page.loading) Icons.Default.Stop else Icons.Default.Refresh, if (page.loading) "Stop" else "Reload")
-                            }
-                        },
-                        singleLine = true,
-                        shape = RectangleShape,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Go,
-                        ),
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { submit(omnibox) }),
+                        onFocusChange = { omniboxFocused = it },
+                        onSubmit = { submit(omnibox) },
+                        onReload = { if (page.loading) runtime.stop() else runtime.reload() },
+                        modifier = Modifier.weight(1f),
                     )
+                    TabCountButton(tabs.tabs.size) { panel = BrowserPanel.TABS }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Browser menu") }
+                        IconButton(onClick = { menuOpen = true }) { Icon(PixelIcons.Menu, "Browser menu") }
                         BrowserMenu(
                             expanded = menuOpen,
                             privateMode = viewModel.privateMode,
@@ -274,8 +257,11 @@ fun BrowserScreen(
                 }
                 if (page.loading) LinearProgressIndicator(
                     progress = { page.progress / 100f },
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                ) else Spacer(Modifier.height(2.dp))
+                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    strokeCap = StrokeCap.Butt,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
+                ) else Spacer(Modifier.height(4.dp))
                 if (findOpen) FindBar(
                     value = findText,
                     onValueChange = { findText = it; runtime.find(it) },
@@ -289,7 +275,6 @@ fun BrowserScreen(
             BrowserBottomBar(
                 canBack = page.canGoBack,
                 canForward = page.canGoForward,
-                tabCount = tabs.tabs.size,
                 blocked = page.blockedRequests,
                 blockedReason = page.lastBlockedReason,
                 onProtectionInfo = {
@@ -299,11 +284,18 @@ fun BrowserScreen(
                 onForward = runtime::goForward,
                 onHome = { runtime.load(DinoPages.NEW_TAB) },
                 onNewTab = ::newTab,
-                onTabs = { panel = BrowserPanel.TABS },
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(
+            Modifier.fillMaxSize().padding(padding).onPreviewKeyEvent { event ->
+                // Only sees keys while the page area has focus, so typing in the toolbar is unaffected.
+                val start = !playing && DinoPages.classify(page.url) == DinoPage.NEW_TAB &&
+                    event.type == KeyEventType.KeyDown && event.key == Key.Spacebar
+                if (start) playing = true
+                start
+            },
+        ) {
             val active = tabs.activeTab
             key(active.id, generation) {
                 AndroidView(
@@ -321,11 +313,22 @@ fun BrowserScreen(
                     Text(warning, Modifier.padding(10.dp), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
+            if (playing) {
+                DinoFreePlay(
+                    paused = panel != null || menuOpen || omniboxFocused || findOpen || zoomOpen ||
+                        clearConfirmation || downloadPrompt != null || permissionPrompt != null,
+                    onClose = { playing = false },
+                )
+            }
         }
     }
 
     panel?.let { selected ->
-        ModalBottomSheet(onDismissRequest = { panel = null }) {
+        ModalBottomSheet(
+            onDismissRequest = { panel = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = PixelShape.Large,
+        ) {
             when (selected) {
                 BrowserPanel.TABS -> TabsPanel(
                     tabs = tabs,
@@ -365,8 +368,9 @@ fun BrowserScreen(
     if (zoomOpen) {
         var zoom by remember(tabs.activeTabId) { mutableFloatStateOf(tabs.activeTab.textZoom.toFloat()) }
         AlertDialog(
+            shape = PixelShape.Large,
             onDismissRequest = { zoomOpen = false },
-            icon = { Icon(Icons.Default.ZoomIn, null) },
+            icon = { Icon(PixelIcons.Zoom, null) },
             title = { Text("Page text zoom") },
             text = {
                 Column {
@@ -375,20 +379,21 @@ fun BrowserScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = PixelShape.Small, onClick = {
                     val tab = viewModel.setTextZoom(zoom.toInt())
                     runtime.applyTabPreferences(tab)
                     zoomOpen = false
-                }) { Text("APPLY") }
+                }) { Text("Apply") }
             },
-            dismissButton = { TextButton(onClick = { zoomOpen = false }) { Text("CANCEL") } },
+            dismissButton = { TextButton(onClick = { zoomOpen = false }) { Text("Cancel") } },
         )
     }
 
     if (clearConfirmation) {
         AlertDialog(
+            shape = PixelShape.Large,
             onDismissRequest = { clearConfirmation = false },
-            icon = { Icon(Icons.Default.Delete, null) },
+            icon = { Icon(PixelIcons.Delete, null) },
             title = { Text("Clear local browser data?") },
             text = {
                 Column {
@@ -401,6 +406,7 @@ fun BrowserScreen(
             },
             confirmButton = {
                 Button(
+                    shape = PixelShape.Small,
                     enabled = clearHistory || clearBookmarks || clearCookies || clearCacheAndStorage,
                     onClick = {
                         clearConfirmation = false
@@ -412,16 +418,17 @@ fun BrowserScreen(
                         )
                         viewModel.clearPersistentData(clearHistory, clearBookmarks)
                     },
-                ) { Text("CLEAR") }
+                ) { Text("Clear") }
             },
-            dismissButton = { TextButton(onClick = { clearConfirmation = false }) { Text("CANCEL") } },
+            dismissButton = { TextButton(onClick = { clearConfirmation = false }) { Text("Cancel") } },
         )
     }
 
     downloadPrompt?.let { prompt ->
         AlertDialog(
+            shape = PixelShape.Large,
             onDismissRequest = { runtime.respondToDownload(prompt.operationId, false) },
-            icon = { Icon(Icons.Default.Security, null) },
+            icon = { Icon(PixelIcons.Shield, null) },
             title = { Text("Download file?") },
             text = {
                 Text(
@@ -429,20 +436,106 @@ fun BrowserScreen(
                         if (viewModel.privateMode) " The download will remain outside private browsing." else "",
                 )
             },
-            confirmButton = { Button(onClick = { runtime.respondToDownload(prompt.operationId, true) }) { Text("DOWNLOAD") } },
-            dismissButton = { TextButton(onClick = { runtime.respondToDownload(prompt.operationId, false) }) { Text("CANCEL") } },
+            confirmButton = { Button(shape = PixelShape.Small, onClick = { runtime.respondToDownload(prompt.operationId, true) }) { Text("Download") } },
+            dismissButton = { TextButton(onClick = { runtime.respondToDownload(prompt.operationId, false) }) { Text("Cancel") } },
         )
     }
 
     permissionPrompt?.let { prompt ->
         AlertDialog(
+            shape = PixelShape.Large,
             onDismissRequest = { permissions.respond(prompt.operationId, false) },
-            icon = { Icon(Icons.Default.Security, null) },
+            icon = { Icon(PixelIcons.Shield, null) },
             title = { Text("Website permission") },
             text = { Text("${prompt.origin}\n\nAllow access to ${prompt.capabilities.joinToString()} for this request?") },
-            confirmButton = { Button(onClick = { permissions.respond(prompt.operationId, true) }) { Text("ALLOW") } },
-            dismissButton = { TextButton(onClick = { permissions.respond(prompt.operationId, false) }) { Text("DENY") } },
+            confirmButton = { Button(shape = PixelShape.Small, onClick = { permissions.respond(prompt.operationId, true) }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { permissions.respond(prompt.operationId, false) }) { Text("Deny") } },
         )
+    }
+}
+
+/** Pill-shaped address bar. The outer shape shows through as a stepped focus border. */
+@Composable
+private fun Omnibox(
+    value: String,
+    url: String,
+    loading: Boolean,
+    focused: Boolean,
+    onValueChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    onSubmit: () -> Unit,
+    onReload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val placeholder = "Search or type a URL"
+    Row(
+        modifier
+            .height(48.dp)
+            .background(if (focused) colors.primary else colors.background, PixelShape.Large)
+            .padding(2.dp)
+            .background(colors.background, PixelShape.Large)
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val icon = when {
+            DinoPages.isLocal(url) -> PixelIcons.Search
+            url.startsWith("https://") -> PixelIcons.Lock
+            else -> PixelIcons.Warning
+        }
+        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .weight(1f)
+                .onFocusChanged { onFocusChange(it.isFocused) }
+                .semantics { contentDescription = "Address and search" },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onBackground),
+            cursorBrush = SolidColor(colors.primary),
+            singleLine = true,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Go,
+            ),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { onSubmit() }),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            placeholder,
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    field()
+                }
+            },
+        )
+        IconButton(onClick = onReload) {
+            Icon(if (loading) PixelIcons.Close else PixelIcons.Reload, if (loading) "Stop" else "Reload")
+        }
+    }
+}
+
+/** Square tab counter. */
+@Composable
+private fun TabCountButton(count: Int, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Tabs, $count open" }) {
+        Box(
+            Modifier
+                .size(26.dp)
+                .background(colors.onSurface, PixelShape.Small)
+                .padding(2.dp)
+                .background(colors.surfaceVariant, PixelShape.Small),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
+        }
     }
 }
 
@@ -458,19 +551,19 @@ private fun BrowserMenu(
     onAction: (MenuAction) -> Unit,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        MenuItem("New tab", Icons.Default.Add) { onAction(MenuAction.NEW_TAB) }
-        if (!privateMode) MenuItem("New private window", Icons.Default.VisibilityOff) { onAction(MenuAction.PRIVATE) }
-        if (!privateMode) MenuItem("Bookmark page", Icons.Default.StarBorder) { onAction(MenuAction.BOOKMARK) }
-        if (!privateMode) MenuItem("Bookmarks", Icons.Default.Bookmark) { onAction(MenuAction.BOOKMARKS) }
-        if (!privateMode) MenuItem("History", Icons.Default.History) { onAction(MenuAction.HISTORY) }
-        MenuItem("Find in page", Icons.Default.Search) { onAction(MenuAction.FIND) }
-        MenuItem(if (desktopMode) "Use mobile site" else "Use desktop site", Icons.Default.Computer) { onAction(MenuAction.DESKTOP) }
-        MenuItem(if (protectionDisabled) "Enable protection for site" else "Disable protection for site", Icons.Default.Security) { onAction(MenuAction.PROTECTION) }
-        MenuItem("Text zoom", Icons.Default.ZoomIn) { onAction(MenuAction.ZOOM) }
-        MenuItem("Share", Icons.Default.Share) { onAction(MenuAction.SHARE) }
-        MenuItem("Copy link", Icons.Default.ContentCopy) { onAction(MenuAction.COPY) }
-        MenuItem("Open externally", Icons.AutoMirrored.Filled.OpenInNew) { onAction(MenuAction.EXTERNAL) }
-        MenuItem("Settings", Icons.Default.Settings) { onAction(MenuAction.SETTINGS) }
+        MenuItem("New tab", PixelIcons.Plus) { onAction(MenuAction.NEW_TAB) }
+        if (!privateMode) MenuItem("New private window", PixelIcons.Private) { onAction(MenuAction.PRIVATE) }
+        if (!privateMode) MenuItem("Bookmark page", PixelIcons.Star) { onAction(MenuAction.BOOKMARK) }
+        if (!privateMode) MenuItem("Bookmarks", PixelIcons.Bookmark) { onAction(MenuAction.BOOKMARKS) }
+        if (!privateMode) MenuItem("History", PixelIcons.History) { onAction(MenuAction.HISTORY) }
+        MenuItem("Find in page", PixelIcons.Search) { onAction(MenuAction.FIND) }
+        MenuItem(if (desktopMode) "Use mobile site" else "Use desktop site", PixelIcons.Computer) { onAction(MenuAction.DESKTOP) }
+        MenuItem(if (protectionDisabled) "Enable protection for site" else "Disable protection for site", PixelIcons.Shield) { onAction(MenuAction.PROTECTION) }
+        MenuItem("Text zoom", PixelIcons.Zoom) { onAction(MenuAction.ZOOM) }
+        MenuItem("Share", PixelIcons.Share) { onAction(MenuAction.SHARE) }
+        MenuItem("Copy link", PixelIcons.Copy) { onAction(MenuAction.COPY) }
+        MenuItem("Open externally", PixelIcons.External) { onAction(MenuAction.EXTERNAL) }
+        MenuItem("Settings", PixelIcons.Settings) { onAction(MenuAction.SETTINGS) }
     }
 }
 
@@ -499,9 +592,9 @@ private fun FindBar(
             placeholder = { Text("Find in page") },
             singleLine = true,
         )
-        IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous match") }
-        IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next match") }
-        IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close find") }
+        IconButton(onClick = onPrevious) { Icon(PixelIcons.Back, "Previous match") }
+        IconButton(onClick = onNext) { Icon(PixelIcons.Forward, "Next match") }
+        IconButton(onClick = onClose) { Icon(PixelIcons.Close, "Close find") }
     }
 }
 
@@ -509,7 +602,6 @@ private fun FindBar(
 private fun BrowserBottomBar(
     canBack: Boolean,
     canForward: Boolean,
-    tabCount: Int,
     blocked: Int,
     blockedReason: String?,
     onProtectionInfo: () -> Unit,
@@ -517,31 +609,22 @@ private fun BrowserBottomBar(
     onForward: () -> Unit,
     onHome: () -> Unit,
     onNewTab: () -> Unit,
-    onTabs: () -> Unit,
 ) {
-    Surface(tonalElevation = 5.dp) {
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, enabled = canBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            IconButton(onClick = onForward, enabled = canForward) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "Forward") }
-            IconButton(onClick = onHome) { Icon(Icons.Default.Home, "New-tab home") }
-            IconButton(onClick = onNewTab) { Icon(Icons.Default.Add, "New tab") }
-            Box {
-                IconButton(onClick = onTabs) { Icon(Icons.Default.Tab, "Tabs, $tabCount open") }
-                Text(
-                    "$tabCount",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
+            IconButton(onClick = onBack, enabled = canBack) { Icon(PixelIcons.Back, "Back") }
+            IconButton(onClick = onForward, enabled = canForward) { Icon(PixelIcons.Forward, "Forward") }
+            IconButton(onClick = onHome) { Icon(PixelIcons.Home, "New-tab home") }
+            IconButton(onClick = onNewTab) { Icon(PixelIcons.Plus, "New tab") }
             if (blocked > 0) {
                 Box {
                     IconButton(onClick = onProtectionInfo) {
                         Icon(
-                            Icons.Default.Security,
+                            PixelIcons.Shield,
                             "Trackers blocked. Last match: ${blockedReason ?: "rule unavailable"}",
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -559,13 +642,14 @@ private fun BrowserBottomBar(
 
 @Composable
 private fun TabsPanel(tabs: TabState, onSelect: (Long) -> Unit, onClose: (Long) -> Unit, onNew: () -> Unit) {
-    PanelHeader("OPEN TABS", Icons.Default.Tab)
+    PanelHeader("Tabs", PixelIcons.Dino)
     LazyColumn(Modifier.fillMaxHeight(.72f)) {
         items(tabs.tabs, key = { it.id }) { tab ->
             Row(
-                Modifier.fillMaxWidth().background(
-                    if (tab.id == tabs.activeTabId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                ).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).background(
+                    if (tab.id == tabs.activeTabId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background,
+                    PixelShape.Large,
+                ).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = { onSelect(tab.id) }, modifier = Modifier.weight(1f)) {
@@ -574,11 +658,10 @@ private fun TabsPanel(tabs: TabState, onSelect: (Long) -> Unit, onClose: (Long) 
                         Text(tab.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconButton(onClick = { onClose(tab.id) }, enabled = tabs.tabs.size > 1) { Icon(Icons.Default.Close, "Close tab") }
+                IconButton(onClick = { onClose(tab.id) }, enabled = tabs.tabs.size > 1) { Icon(PixelIcons.Close, "Close tab") }
             }
-            HorizontalDivider()
         }
-        item { OutlinedButton(onClick = onNew, Modifier.fillMaxWidth().padding(12.dp)) { Text("NEW TAB") } }
+        item { Button(onClick = onNew, modifier = Modifier.fillMaxWidth().padding(12.dp), shape = PixelShape.Small) { Text("New tab") } }
     }
 }
 
@@ -589,7 +672,7 @@ private fun BookmarksPanel(
     onOpen: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    PanelHeader("BOOKMARKS", Icons.Default.Bookmark)
+    PanelHeader("Bookmarks", PixelIcons.Bookmark)
     if (privateMode || bookmarks.isEmpty()) EmptyPanel(if (privateMode) "Disabled in private browsing" else "No bookmarks yet")
     LazyColumn(Modifier.fillMaxHeight(.7f)) {
         items(bookmarks, key = { it.url }) { item ->
@@ -600,7 +683,7 @@ private fun BookmarksPanel(
                         Text(item.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconButton(onClick = { onDelete(item.url) }) { Icon(Icons.Default.Delete, "Delete bookmark") }
+                IconButton(onClick = { onDelete(item.url) }) { Icon(PixelIcons.Delete, "Delete bookmark") }
             }
         }
     }
@@ -612,7 +695,7 @@ private fun HistoryPanel(
     privateMode: Boolean,
     onOpen: (String) -> Unit,
 ) {
-    PanelHeader("HISTORY", Icons.Default.History)
+    PanelHeader("History", PixelIcons.History)
     if (privateMode || history.isEmpty()) {
         EmptyPanel(if (privateMode) "Private browsing avoids Dino-managed durable history" else "No history yet")
     }
@@ -643,13 +726,14 @@ private fun SettingsPanel(
     onReplay: () -> Unit,
 ) {
     var homepage by remember(settings.homepage) { mutableStateOf(settings.homepage) }
-    PanelHeader("SETTINGS", Icons.Default.Settings)
+    PanelHeader("Settings", PixelIcons.Settings)
     LazyColumn(Modifier.fillMaxHeight(.78f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Text("THEME", style = MaterialTheme.typography.titleMedium)
+            Text("Theme", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 themeCatalog.themes.forEach { theme ->
                     FilterChip(
+                        shape = PixelShape.Small,
                         selected = settings.theme == theme.id,
                         onClick = { if (!privateMode) onTheme(theme.id) },
                         label = { Text(theme.displayName) },
@@ -659,24 +743,25 @@ private fun SettingsPanel(
             }
         }
         item {
-            Text("DINOSAURS", style = MaterialTheme.typography.titleMedium)
+            Text("Dinosaurs", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 themeCatalog.dinosaurs.forEach { dinosaur ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DinoGlyph(dinosaur, Modifier.size(72.dp), MaterialTheme.colorScheme.primary)
+                        DinoGlyph(dinosaur, Modifier.size(width = 112.dp, height = 70.dp))
                         Text(dinosaur.displayName, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
         item { SettingSwitch("Block known tracker domains", settings.trackerBlocking, !privateMode, onTrackerBlocking) }
-        item { SettingSwitch("Reduce motion and horror effects", settings.reduceMotion, !privateMode, onReduceMotion) }
+        item { SettingSwitch("Reduce motion", settings.reduceMotion, !privateMode, onReduceMotion) }
         item { SettingSwitch("Mute awakening haptics", settings.muted, !privateMode, onMuted) }
         item {
-            Text("SEARCH ENGINE", style = MaterialTheme.typography.titleMedium)
+            Text("Search engine", style = MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchEngine.entries.forEach { engine ->
                     FilterChip(
+                        shape = PixelShape.Small,
                         selected = settings.searchEngine == engine,
                         onClick = { if (!privateMode) onSearchEngine(engine) },
                         label = { Text(engine.displayName) },
@@ -694,11 +779,11 @@ private fun SettingsPanel(
                 enabled = !privateMode,
                 singleLine = true,
             )
-            Button(onClick = { onHomepage(homepage) }, enabled = !privateMode, modifier = Modifier.padding(top = 6.dp)) { Text("SAVE HOMEPAGE") }
+            Button(shape = PixelShape.Small, onClick = { onHomepage(homepage) }, enabled = !privateMode, modifier = Modifier.padding(top = 6.dp)) { Text("Save homepage") }
         }
         item {
-            OutlinedButton(onClick = onReplay, enabled = !privateMode, modifier = Modifier.fillMaxWidth()) { Text("REPLAY AWAKENING") }
-            Button(onClick = onClear, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("CLEAR BROWSING DATA") }
+            FilledTonalButton(onClick = onReplay, enabled = !privateMode, modifier = Modifier.fillMaxWidth(), shape = PixelShape.Small) { Text("Replay awakening") }
+            Button(shape = PixelShape.Small, onClick = onClear, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Clear browsing data") }
             Text(
                 if (privateMode) {
                     "Dino requests private profile cleanup on normal close. Downloads and external apps remain outside private browsing."

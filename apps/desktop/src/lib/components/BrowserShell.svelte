@@ -2,7 +2,9 @@
   import { onMount } from 'svelte';
   import { computeWebviewLayout } from '../browser/geometry';
   import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, type BrowserState, type BrowserTab } from '../browser/types';
+  import Runner from '../game/Runner.svelte';
   import { browserStore } from '../stores/browser';
+  import BookmarksBar from './BookmarksBar.svelte';
   import BrowserPreview from './BrowserPreview.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import NewTab from './NewTab.svelte';
@@ -11,7 +13,6 @@
   import SidePanel from './SidePanel.svelte';
   import StatusToast from './StatusToast.svelte';
   import TabStrip from './TabStrip.svelte';
-  import TitleBar from './TitleBar.svelte';
   import Toolbar from './Toolbar.svelte';
 
   export let state: BrowserState;
@@ -21,17 +22,55 @@
   let resizeObserver: ResizeObserver | undefined;
   let draggingSplit = false;
   let geometryFrame = 0;
+  let playing = false;
+  let playingOn = '';
+  let lastTabId = '';
 
   $: activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0];
   $: secondaryTab = state.split.enabled
     ? state.tabs.find((tab) => tab.id === state.split.secondaryTabId) ?? null
     : null;
   $: visibleTabs = [activeTab, ...(secondaryTab && secondaryTab.id !== activeTab.id ? [secondaryTab] : [])].filter(Boolean) as BrowserTab[];
-  $: nativeOverlayHidden = !browserVisible || Boolean(state.panel || state.paletteOpen || state.permissionRequest);
+  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest);
+  $: pageKey = `${state.activeTabId}:${activeTab?.url}`;
+  // Switching tabs, navigating, or replaying the awakening closes free play.
+  $: if (playing && (!browserVisible || pageKey !== playingOn)) playing = false;
+  $: if (state.activeTabId !== lastTabId) {
+    lastTabId = state.activeTabId;
+    releaseAddressBar();
+  }
+  // Native pages draw above this UI, so they must be hidden during the game.
+  $: nativeOverlayHidden = !browserVisible || playing || overlayOpen;
   $: geometryDependency = `${state.activeTabId}:${state.split.enabled}:${state.split.secondaryTabId}:${state.split.ratio}:${nativeOverlayHidden}:${activeTab?.url}:${secondaryTab?.url}`;
   $: if (contentArea && state.hydrated) {
     geometryDependency;
     scheduleGeometry();
+  }
+
+  function toggleGame(): void {
+    playing = !playing;
+    playingOn = pageKey;
+  }
+
+  /** Leaves the address bar on a tab change, so Space can start the game on a new tab. */
+  function releaseAddressBar(): void {
+    if (typeof document === 'undefined') return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLInputElement && focused.closest('.omnibox')) focused.blur();
+  }
+
+  /** Mouse clicks should not leave browser buttons holding Space. Keyboard clicks have detail 0. */
+  function releaseClickedButton(event: MouseEvent): void {
+    if (event.detail === 0 || !(event.target instanceof Element)) return;
+    const button = event.target.closest('.tab-strip button, .toolbar button, .bookmarks-bar button');
+    if (button instanceof HTMLElement) button.blur();
+  }
+
+  function canStartGame(event: KeyboardEvent): boolean {
+    if (event.code !== 'Space' || event.repeat || event.defaultPrevented) return false;
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
+    if (!browserVisible || playing || overlayOpen || !activeTab || page(activeTab) === 'remote') return false;
+    return !(event.target instanceof Element && event.target.closest('input, select, textarea, button, [role="button"]'));
   }
 
   function scheduleGeometry(): void {
@@ -82,6 +121,11 @@
   }
 
   function keyboard(event: KeyboardEvent): void {
+    if (canStartGame(event)) {
+      event.preventDefault();
+      toggleGame();
+      return;
+    }
     const modifier = event.ctrlKey || event.metaKey;
     if (modifier && event.key.toLowerCase() === 'l') {
       event.preventDefault();
@@ -118,6 +162,8 @@
       browserStore.navigationAction('forward');
     } else if (event.key === 'Escape' && state.panel) {
       browserStore.setPanel(null);
+    } else if (event.key === 'Escape' && playing && !overlayOpen && !(event.target instanceof Element && event.target.closest('.palette, .omnibox'))) {
+      playing = false;
     }
   }
 
@@ -125,6 +171,7 @@
     resizeObserver = new ResizeObserver(scheduleGeometry);
     resizeObserver.observe(contentArea);
     window.addEventListener('keydown', keyboard);
+    window.addEventListener('click', releaseClickedButton);
     const sleepTimer = window.setInterval(() => browserStore.runSleepCycle(), 15_000);
     scheduleGeometry();
     return () => {
@@ -132,26 +179,28 @@
       cancelAnimationFrame(geometryFrame);
       clearInterval(sleepTimer);
       window.removeEventListener('keydown', keyboard);
+      window.removeEventListener('click', releaseClickedButton);
     };
   });
 </script>
 
 <div class="browser-shell">
-  <TitleBar />
-  <TabStrip {state} />
+  <TabStrip {state} {playing} onPlay={toggleGame} />
   <Toolbar {state} />
+  {#if state.settings.showFavorites && state.bookmarks.length > 0}<BookmarksBar bookmarks={state.bookmarks} />{/if}
   <main class="browser-stage">
     <div
       class="content-area"
       class:split={visibleTabs.length === 2}
       bind:this={contentArea}
+      inert={playing}
       style={visibleTabs.length === 2 ? `grid-template-columns: minmax(0, ${state.split.ratio}fr) 6px minmax(0, ${1 - state.split.ratio}fr)` : ''}
     >
       {#each visibleTabs as tab, index (tab.id)}
         {#if index === 1}<button class="split-divider" class:dragging={draggingSplit} aria-label="Resize split view" onpointerdown={startSplitDrag} onpointermove={moveSplit} onpointerup={stopSplitDrag} onpointercancel={stopSplitDrag}></button>{/if}
         <section class="page-pane" aria-label={index === 0 ? 'Primary browser pane' : 'Secondary browser pane'}>
           {#if visibleTabs.length === 2}
-            <div class="pane-label"><span>{index === 0 ? 'PRIMARY' : 'SECONDARY'}</span><strong>{tab.title}</strong></div>
+            <div class="pane-label"><span>{index === 0 ? 'Left' : 'Right'}</span><strong>{tab.title}</strong></div>
           {/if}
           <div class="page-content">
             {#if page(tab) === 'newtab'}
@@ -165,6 +214,9 @@
         </section>
       {/each}
     </div>
+    {#if playing}
+      <Runner endless dinoId={state.settings.dinoId} reducedMotion={state.settings.reducedMotion} paused={overlayOpen} onExit={() => { playing = false; }} />
+    {/if}
     <SidePanel {state} />
   </main>
   <CommandPalette {state} />
@@ -173,14 +225,14 @@
 </div>
 
 <style>
-  .browser-shell { width: 100%; height: 100%; display: grid; grid-template-rows: 31px 38px 49px minmax(0,1fr); overflow: hidden; background: var(--void); }
-  .browser-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .browser-shell { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--void); }
+  .browser-stage { position: relative; min-width: 0; min-height: 0; flex: 1; overflow: hidden; border-top: 2px solid var(--void); }
   .content-area { width: 100%; height: 100%; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); background: var(--void); }
   .page-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; background: var(--void); }
-  .pane-label { height: 24px; padding: 0 9px; display: flex; align-items: center; gap: 9px; border-bottom: 1px solid color-mix(in srgb, var(--muted) 11%, transparent); background: var(--surface); overflow: hidden; }
-  .pane-label span { color: var(--accent); font: 700 6px/1 var(--pixel); letter-spacing: .12em; }
-  .pane-label strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 9px; }
-  .page-content { min-width: 0; min-height: 0; overflow: hidden; }
-  .split-divider { width: 6px; height: 100%; padding: 0; border: 0; border-left: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-right: 1px solid color-mix(in srgb, var(--accent2) 22%, transparent); border-radius: 0; background: var(--surface); cursor: col-resize; z-index: 4; }
+  .pane-label { height: 24px; padding: 0 12px; display: flex; align-items: center; gap: 10px; background: var(--surface); overflow: hidden; font-size: 12px; }
+  .pane-label span { color: var(--accent); }
+  .pane-label strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-weight: 400; }
+  .page-content { min-width: 0; min-height: 0; grid-row: 2; overflow: hidden; }
+  .split-divider { width: 6px; height: 100%; padding: 0; border: 0; background: var(--raised); cursor: col-resize; z-index: 4; }
   .split-divider:hover, .split-divider.dragging { background: var(--accent); }
 </style>

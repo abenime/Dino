@@ -1,42 +1,66 @@
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('/fonts/PixelifySans.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: block;
+}
+
 :root {
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  --ui: 'Pixelify Sans', 'Segoe UI', system-ui, sans-serif;
+  --display: var(--ui);
+  --pixel: var(--ui);
+  font-family: var(--ui);
+  font-size: 14px;
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
   color-scheme: dark;
-  --display: 'Segoe UI', system-ui, sans-serif;
-  --pixel: 'Cascadia Mono', 'Consolas', monospace;
-  --void: #100D1C;
-  --surface: #25203B;
-  --raised: #3A3154;
-  --primary: #DED6A0;
-  --secondary: #8C8299;
-  --ink: #F6F1FF;
-  --muted: #C6BDD5;
-  --accent: #FFD866;
-  --accent2: #8C8299;
-  --danger: #EF6A7C;
-  --focus: #FFE08A;
+  --void: #202124;
+  --surface: #292A2D;
+  --raised: #35363A;
+  --primary: #8AB4F8;
+  --secondary: #5F6368;
+  --ink: #E8EAED;
+  --muted: #9AA0A6;
+  --accent: #8AB4F8;
+  --accent2: #5F6368;
+  --danger: #F28B82;
+  --focus: #AECBFA;
+
+  /* Stepped corners: the pixel-art version of border-radius. */
+  --notch: polygon(
+    0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+  --pill: polygon(
+    0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0,
+    calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px,
+    100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%,
+    10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px));
+  --hover: color-mix(in srgb, var(--ink) 10%, transparent);
+  --line: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-body { min-width: 720px; min-height: 520px; background: #08090d; color: var(--ink); }
-button, input, select { font: inherit; }
+body { min-width: 720px; min-height: 520px; background: var(--void); color: var(--ink); }
+button, input, select { font: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-button.primary { border: 1px solid var(--accent); background: var(--accent); color: var(--void); font-weight: 700; }
-button.primary:hover { filter: brightness(1.08); }
-button.secondary { border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent); background: var(--raised); color: var(--ink); }
-::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: var(--surface); }
-::-webkit-scrollbar-thumb { border: 3px solid var(--surface); background: color-mix(in srgb, var(--muted) 36%, var(--surface)); }
-::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+/* Focus rings are inset because clip-path would cut off an outer outline. */
+button:focus-visible, select:focus-visible, [role='button']:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+input[type='checkbox']:focus-visible, input[type='range']:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.primary { border: 0; background: var(--accent); color: var(--void); font-weight: 600; clip-path: var(--notch); }
+button.primary:hover { background: var(--focus); }
+button.primary:focus-visible { outline-color: var(--void); outline-offset: -4px; }
+button.secondary { border: 0; background: var(--raised); color: var(--ink); clip-path: var(--notch); }
+button.secondary:hover { background: color-mix(in srgb, var(--ink) 12%, var(--raised)); }
+::selection { background: var(--accent); color: var(--void); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { border: 4px solid transparent; background: var(--secondary) padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted) padding-box; }
 .app-theme { width: 100%; height: 100%; background: var(--void); color: var(--ink); }
-.loading-shell { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 11px; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 9%, transparent), transparent 32%), var(--void); }
-.loading-mark { width: 64px; height: 64px; display: grid; place-items: center; background: var(--accent); color: var(--void); font: 700 30px/1 var(--pixel); clip-path: polygon(0 0,100% 0,100% 72%,72% 72%,72% 100%,0 100%); }
-.loading-shell strong { font: 700 19px/1 var(--pixel); letter-spacing: .22em; }
-.loading-shell small { color: var(--muted); font: 700 7px/1 var(--pixel); letter-spacing: .18em; }
+.loading-shell { width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; background: var(--void); color: var(--muted); }
+.loading-shell img { width: 192px; height: 120px; image-rendering: pixelated; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

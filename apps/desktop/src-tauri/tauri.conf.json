@@ -39,8 +39,8 @@
     "active": true,
     "targets": ["nsis"],
     "publisher": "Dino",
-    "shortDescription": "The browser you have to survive.",
-    "longDescription": "A spooky, pixel-styled Windows browser shell powered by Tauri and WebView2.",
+    "shortDescription": "A pixel-art web browser.",
+    "longDescription": "A pixel-styled Windows browser shell powered by Tauri and WebView2.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

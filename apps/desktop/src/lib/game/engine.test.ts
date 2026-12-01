@@ -20,6 +20,15 @@ describe('runner engine', () => {
     expect(canSkipRunner({ deaths: 0, activeSeconds: 60 })).toBe(true);
   });
 
+  it('completes at 100 on first run but keeps scoring in endless play', () => {
+    const state = { ...createRunnerState(42), score: 99.99, spawnIn: 10_000 };
+    const input = { jump: false, duck: false };
+    expect(advanceRunner(state, 0.05, input).status).toBe('complete');
+    const endless = advanceRunner(state, 0.05, input, true);
+    expect(endless.status).toBe('running');
+    expect(endless.score).toBeGreaterThan(SCORE_TO_AWAKEN);
+  });
+
   it('preserves active play time while counting a restart death', () => {
     const state = { ...createRunnerState(9), deaths: 2, activeSeconds: 12.5 };
     const restarted = restartRunner(state);

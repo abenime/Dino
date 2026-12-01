@@ -6,20 +6,20 @@
   "themes": [
     {
       "id": "haunted-graveyard",
-      "displayName": "Haunted Graveyard",
+      "displayName": "Midnight Dark",
       "asset": "shared/assets/themes/haunted-graveyard.svg",
       "featuredDinosaurIds": ["tyrannosaurus", "triceratops"],
       "palette": {
-        "background": "#100D1C",
-        "surface": "#25203B",
-        "surfaceRaised": "#3A3154",
-        "primary": "#DED6A0",
-        "secondary": "#8C8299",
-        "accent": "#FFD866",
-        "text": "#F6F1FF",
-        "textMuted": "#C6BDD5",
-        "danger": "#EF6A7C",
-        "focus": "#FFE08A"
+        "background": "#202124",
+        "surface": "#292A2D",
+        "surfaceRaised": "#35363A",
+        "primary": "#8AB4F8",
+        "secondary": "#5F6368",
+        "accent": "#8AB4F8",
+        "text": "#E8EAED",
+        "textMuted": "#9AA0A6",
+        "danger": "#F28B82",
+        "focus": "#AECBFA"
       },
       "awakeningEffect": "grave-rise",
       "normalBrowsingAnimated": false

@@ -25,7 +25,7 @@ export function createTab(options: {
   const url = options.url ?? LOCAL_NEW_TAB_URL;
   return {
     id: options.id ?? makeId(),
-    title: options.title ?? (url === LOCAL_NEW_TAB_URL ? 'New haunt' : 'Loading…'),
+    title: options.title ?? (url === LOCAL_NEW_TAB_URL ? 'New tab' : 'Loading…'),
     url,
     displayUrl: formatDisplayUrl(url),
     isPrivate: options.isPrivate ?? false,
@@ -81,7 +81,7 @@ export function navigateTab(tabs: readonly BrowserTab[], tabId: string, url: str
     url,
     displayUrl: formatDisplayUrl(url),
     loading: url.startsWith('http'),
-    title: url === LOCAL_NEW_TAB_URL ? 'New haunt' : 'Loading…',
+    title: url === LOCAL_NEW_TAB_URL ? 'New tab' : 'Loading…',
   });
 }
 

@@ -12,7 +12,7 @@ tools/                 Root validation tools and tests
 docs/                  Architecture, security, privacy, performance, and submission guidance
 apps/desktop/          Existing Windows Svelte/Tauri/Rust shell and packaging
 apps/android/          Existing Android-owned Gradle build and application
-dino.txt               Protected original project-intent record
+dino.txt               Optional project-intent record, protected when present
 ```
 
 Do not edit `dino.txt` unless the user explicitly asks to revise the historical intent record. Do not create generated output in `shared/`, `.kiro/`, or `docs/`. Build reports and packages belong in ignored output directories or external release evidence storage.

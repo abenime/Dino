@@ -3,6 +3,7 @@ package dev.dino.browser.game
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,20 +16,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,14 +49,19 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.dino.browser.ui.dino.DinoSprites
+import dev.dino.browser.ui.dino.PixelSprite
+import dev.dino.browser.ui.dino.drawSprite
+import dev.dino.browser.ui.pixel.PixelShape
+import kotlin.math.floor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 
-class RunnerViewModel : ViewModel() {
-    private val _state = MutableStateFlow(RunnerState())
+class RunnerViewModel(initial: RunnerState = RunnerState()) : ViewModel() {
+    private val _state = MutableStateFlow(initial)
     val state: StateFlow<RunnerState> = _state.asStateFlow()
 
     fun tick(seconds: Float) { _state.value = RunnerGame.tick(_state.value, seconds) }
@@ -59,7 +74,9 @@ fun DinoRunnerScreen(
     onFirstFrame: () -> Unit,
     onUnlocked: () -> Unit,
     modifier: Modifier = Modifier,
-    runnerViewModel: RunnerViewModel = viewModel(),
+    runnerViewModel: RunnerViewModel = viewModel { RunnerViewModel() },
+    paused: Boolean = false,
+    onClose: (() -> Unit)? = null,
 ) {
     val state by runnerViewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -78,8 +95,8 @@ fun DinoRunnerScreen(
         onFirstFrame()
     }
 
-    LaunchedEffect(resumed, state.phase) {
-        if (!resumed || state.phase == RunnerPhase.UNLOCKED) return@LaunchedEffect
+    LaunchedEffect(resumed, paused, state.phase) {
+        if (!resumed || paused || state.phase == RunnerPhase.UNLOCKED) return@LaunchedEffect
         var previous = androidx.compose.runtime.withFrameNanos { it }
         while (currentCoroutineContext().isActive) {
             val now = androidx.compose.runtime.withFrameNanos { it }
@@ -98,8 +115,8 @@ fun DinoRunnerScreen(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("DINO BOOT SEQUENCE", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Reach 100 to wake the browser", style = MaterialTheme.typography.bodySmall)
+                Text(if (state.endless) "Dino run" else "Wake the browser", style = MaterialTheme.typography.headlineSmall)
+                Text(if (state.endless) "Best ${maxOf(state.best, state.displayedScore)}" else "Score 100 to open Dino.", style = MaterialTheme.typography.bodySmall)
             }
             Text(state.displayedScore.toString().padStart(3, '0'), style = MaterialTheme.typography.headlineSmall)
         }
@@ -113,60 +130,102 @@ fun DinoRunnerScreen(
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(
                 when (state.phase) {
-                    RunnerPhase.HIT -> "SIGNAL LOST · deaths ${state.deaths}/3"
-                    RunnerPhase.UNLOCKED -> "AWAKENING…"
-                    RunnerPhase.RUNNING -> "Tap anywhere to jump"
+                    RunnerPhase.HIT -> "Ouch! Getting back up…"
+                    RunnerPhase.UNLOCKED -> "Waking up…"
+                    RunnerPhase.RUNNING -> "Tap the scene to jump"
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = if (state.phase == RunnerPhase.HIT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
             )
             Spacer(Modifier.size(12.dp))
-            Button(onClick = runnerViewModel::jump, enabled = state.phase == RunnerPhase.RUNNING) { Text("JUMP") }
+            Button(shape = PixelShape.Small, onClick = runnerViewModel::jump, enabled = state.phase == RunnerPhase.RUNNING) { Text("Jump") }
+            onClose?.let { close ->
+                FilledTonalButton(shape = PixelShape.Small, onClick = close, modifier = Modifier.padding(top = 8.dp)) { Text("Close") }
+            }
             AnimatedVisibility(state.canSkip && state.phase != RunnerPhase.UNLOCKED) {
-                OutlinedButton(onClick = runnerViewModel::skip, modifier = Modifier.padding(top = 8.dp)) {
-                    Text("SKIP AWAKENING")
+                FilledTonalButton(shape = PixelShape.Small, onClick = runnerViewModel::skip, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Skip")
                 }
             }
         }
     }
 }
 
+/** Free play over the page area. The run is kept while the window is open, so it can be continued. */
+@Composable
+fun DinoFreePlay(paused: Boolean, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val game: RunnerViewModel = viewModel(key = "free-play") { RunnerViewModel(RunnerState(endless = true)) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    DinoRunnerScreen(
+        onFirstFrame = {},
+        onUnlocked = {},
+        runnerViewModel = game,
+        paused = paused,
+        onClose = onClose,
+        modifier = modifier
+            .focusRequester(focus)
+            .onKeyEvent { event ->
+                val jump = !paused && event.type == KeyEventType.KeyDown && event.key == Key.Spacebar
+                if (jump) game.jump()
+                jump
+            }
+            .focusable(),
+    )
+}
+
+private val FarHills = listOf(5, 6, 7, 8, 9, 9, 8, 7, 6, 5, 5, 6, 7, 7, 6, 5, 4, 4, 4, 5)
+private val NearHills = listOf(2, 2, 3, 4, 4, 3, 2, 1, 1, 2, 3, 3, 4, 5, 4, 3, 2, 1, 1, 1)
+private val Moon = PixelSprite(
+    rows = listOf("..0000", ".000000", "00110000", "00110000", "00000100", "00000000", ".001000", "..0000"),
+    colors = listOf(Color(0xFFE8E8E8), Color(0xFFB0B0B0)),
+)
+private val Mushroom = PixelSprite(
+    rows = listOf("..0000", ".010010", "00000000", "01000010", "...11", "...11", "..1111"),
+    colors = listOf(Color(0xFF9A9A9A), Color(0xFFFFFFFF)),
+)
+
 @Composable
 private fun RunnerCanvas(state: RunnerState, onJump: () -> Unit, modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val surface = MaterialTheme.colorScheme.surface
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val danger = MaterialTheme.colorScheme.error
+    val sky = Color(0xFF202020)
+    val far = Color(0xFF2D2D2D)
+    val near = Color(0xFF3E3E3E)
+    val star = Color(0xFF9E9E9E)
+    val dino = DinoSprites.sprite("tyrannosaurus")
     Canvas(
         modifier = modifier
             .semantics { contentDescription = "Runner game. Score ${state.displayedScore}. ${state.deaths} deaths." }
             .pointerInput(Unit) { detectTapGestures { onJump() } },
     ) {
-        drawRect(surface)
-        val cell = size.width / 20f
-        var x = 0f
-        while (x < size.width) {
-            drawLine(grid.copy(alpha = .18f), Offset(x, 0f), Offset(x, size.height), 1f)
-            x += cell
+        // Whole device pixels keep every art pixel square and seam-free.
+        val pixel = floor(size.width / 130f).coerceAtLeast(1f)
+        val block = pixel * 5f
+        val ground = floor(size.height * .78f)
+        drawRect(sky)
+        listOf(.08f to .12f, .22f to .3f, .37f to .08f, .52f to .24f, .64f to .1f, .93f to .34f).forEach { (x, y) ->
+            drawRect(star, Offset(floor(size.width * x), floor(size.height * y)), Size(pixel, pixel))
         }
-        val ground = size.height * .78f
-        drawLine(primary.copy(alpha = .65f), Offset(0f, ground), Offset(size.width, ground), 4f)
+        drawSprite(Moon, Offset(size.width * .76f, size.height * .08f), pixel * 2f)
 
-        val dinoW = size.width * .115f
-        val dinoH = dinoW * .82f
-        val dinoX = size.width * .15f
-        val jumpPixels = state.dinoHeight * size.height * 1.6f
-        val dinoY = ground - dinoH - jumpPixels
-        val bodyColor = if (state.phase == RunnerPhase.HIT) danger else primary
-        drawRect(bodyColor, Offset(dinoX, dinoY + dinoH * .28f), Size(dinoW * .72f, dinoH * .72f))
-        drawRect(bodyColor, Offset(dinoX + dinoW * .45f, dinoY), Size(dinoW * .55f, dinoH * .45f))
-        drawRect(surface, Offset(dinoX + dinoW * .78f, dinoY + dinoH * .12f), Size(dinoW * .08f, dinoH * .08f))
-        drawRect(bodyColor, Offset(dinoX - dinoW * .28f, dinoY + dinoH * .48f), Size(dinoW * .35f, dinoH * .18f))
-        drawRect(bodyColor, Offset(dinoX + dinoW * .12f, dinoY + dinoH * .82f), Size(dinoW * .18f, dinoH * .3f))
-        drawRect(bodyColor, Offset(dinoX + dinoW * .52f, dinoY + dinoH * .82f), Size(dinoW * .18f, dinoH * .3f))
+        fun hills(heights: List<Int>, speed: Float, color: Color) {
+            val offset = state.activeSeconds * speed * pixel
+            val first = (offset / block).toInt()
+            val shift = floor(offset % block)
+            for (column in 0..(size.width / block).toInt() + 1) {
+                val height = heights[(first + column) % heights.size] * block
+                drawRect(color, Offset(column * block - shift, ground - height), Size(block, height))
+            }
+        }
+        clipRect {
+            hills(FarHills, 4f, far)
+            hills(NearHills, 10f, near)
+            drawRect(Color(0xFFE0E0E0), Offset(0f, ground), Size(size.width, pixel * 2f))
+            drawRect(Color(0xFF4A4A4A), Offset(0f, ground + pixel * 2f), Size(size.width, size.height))
 
-        val obstacleX = state.obstacleX * size.width
-        drawRect(danger, Offset(obstacleX, ground - dinoH * .62f), Size(dinoW * .34f, dinoH * .62f))
-        drawRect(danger, Offset(obstacleX - dinoW * .14f, ground - dinoH * .42f), Size(dinoW * .62f, dinoH * .15f))
+            val jump = state.dinoHeight * size.height * 1.6f
+            // The collision zone spans 12-29% of the width, so the sprite sits over it.
+            drawSprite(dino, Offset(size.width * .13f, ground - 20f * pixel - jump), pixel)
+            drawSprite(Mushroom, Offset(state.obstacleX * size.width, ground - 14f * pixel), pixel * 2f)
+        }
     }
 }

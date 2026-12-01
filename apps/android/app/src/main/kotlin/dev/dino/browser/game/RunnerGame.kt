@@ -14,9 +14,12 @@ data class RunnerState(
     val obstacleX: Float = 1.05f,
     val phase: RunnerPhase = RunnerPhase.RUNNING,
     val hitSecondsRemaining: Float = 0f,
+    /** Free play: no finish line, and each hit starts a new score. */
+    val endless: Boolean = false,
+    val best: Int = 0,
 ) {
-    val displayedScore: Int get() = min(100, score.toInt())
-    val canSkip: Boolean get() = deaths >= 3 || activeSeconds >= 60f
+    val displayedScore: Int get() = if (endless) score.toInt() else min(100, score.toInt())
+    val canSkip: Boolean get() = !endless && (deaths >= 3 || activeSeconds >= 60f)
 }
 
 object RunnerGame {
@@ -37,6 +40,7 @@ object RunnerGame {
             val remaining = current.hitSecondsRemaining - dt
             return if (remaining <= 0f) {
                 current.copy(
+                    score = if (current.endless) 0f else current.score,
                     activeSeconds = activeTime,
                     dinoHeight = 0f,
                     verticalVelocity = 0f,
@@ -67,17 +71,19 @@ object RunnerGame {
                 obstacleX = obstacle,
                 phase = RunnerPhase.HIT,
                 hitSecondsRemaining = HIT_DURATION,
+                best = max(current.best, current.displayedScore),
             )
         }
 
-        val score = min(UNLOCK_SCORE, current.score + SCORE_PER_SECOND * dt)
+        val nextScore = current.score + SCORE_PER_SECOND * dt
+        val score = if (current.endless) nextScore else min(UNLOCK_SCORE, nextScore)
         return current.copy(
             score = score,
             activeSeconds = activeTime,
             dinoHeight = max(0f, height),
             verticalVelocity = velocity,
             obstacleX = obstacle,
-            phase = if (score >= UNLOCK_SCORE) RunnerPhase.UNLOCKED else RunnerPhase.RUNNING,
+            phase = if (!current.endless && score >= UNLOCK_SCORE) RunnerPhase.UNLOCKED else RunnerPhase.RUNNING,
         )
     }
 

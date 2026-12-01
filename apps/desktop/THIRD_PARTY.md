@@ -20,6 +20,7 @@ Direct runtime and build dependencies are pinned in `package.json`, `package-loc
 | uuid | 1.29.2 | Opaque request identifiers | Apache-2.0 / MIT |
 | webview2-com | 0.39.1 | Windows WebView2 callbacks | Apache-2.0 / MIT |
 | windows | 0.62.2 | Windows COM types | Apache-2.0 / MIT |
+| Pixelify Sans | Variable | Interface font (`public/fonts`, licence alongside) | OFL-1.1 |
 
 `npm audit --audit-level=moderate` passes. npm currently reports one low-severity advisory through the Svelte build plugin's `deepmerge` dependency, with no upstream fix available. It is development-only and must be reviewed again before release.
 

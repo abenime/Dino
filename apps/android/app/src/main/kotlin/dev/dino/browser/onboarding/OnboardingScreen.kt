@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -26,6 +25,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.dino.browser.game.DinoRunnerScreen
+import dev.dino.browser.ui.dino.DinoSprites
+import dev.dino.browser.ui.dino.drawSprite
+import kotlin.math.floor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -93,19 +95,18 @@ private fun AwakeningTransition(reducedMotion: Boolean) {
         drawCircle(Color.Black, radius = radius, center = Offset(size.width * .66f, size.height * .56f))
         if (p in .12f..0.72f) {
             val scale = 1f + p * 5f
-            val width = size.width * .16f * scale
-            val height = width * .72f
-            val left = size.width * .55f - width / 2
-            val top = size.height * .52f - height / 2
-            drawRect(primary, Offset(left, top + height * .22f), Size(width * .72f, height * .72f))
-            drawRect(primary, Offset(left + width * .42f, top), Size(width * .58f, height * .42f))
-            drawRect(Color.Black, Offset(left + width * .75f, top + height * .1f), Size(width * .08f, height * .08f))
+            val pixel = floor(size.width * .16f * scale / 32f).coerceAtLeast(1f)
+            drawSprite(
+                DinoSprites.sprite("tyrannosaurus"),
+                Offset(size.width * .55f - 16f * pixel, size.height * .52f - 10f * pixel),
+                pixel,
+            )
         }
     }
     if (!reducedMotion && progress.value in .15f..0.6f) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Text(
-                "DINO IS AWAKE",
+                "Dino is awake",
                 color = primary,
                 fontSize = 18.sp,
                 modifier = Modifier.graphicsLayer {

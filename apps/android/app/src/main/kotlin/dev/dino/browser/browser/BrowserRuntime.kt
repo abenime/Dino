@@ -505,7 +505,7 @@ class BrowserRuntime(
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!isOwnerCurrent(tabId, ownerId, view) || !request.isForMainFrame || !sameDocumentUrl(view.url, request.url.toString())) return
             if (!DinoPages.isLocal(request.url.toString())) {
-                viewModel.message("Page unavailable. Showing the offline runner.")
+                viewModel.message("Page unavailable. Tap the dino to play while you wait.")
                 entries[tabId]?.let(::beginNavigation)
                 view.loadUrl(DinoPages.OFFLINE)
             }

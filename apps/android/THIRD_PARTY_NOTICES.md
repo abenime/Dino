@@ -17,6 +17,7 @@ The submission build resolves these pinned direct dependencies from Google Maven
 | AndroidX WebKit | 1.18.0 | Apache License 2.0 |
 | kotlinx-coroutines | 1.10.2 | Apache License 2.0 |
 | kotlinx-serialization JSON | 1.8.1 | Apache License 2.0 |
+| Pixelify Sans (`assets/fonts`, licence in `assets/licenses`) | Variable | SIL Open Font License 1.1 |
 | JUnit 4 (tests only) | 4.13.2 | Eclipse Public License 1.0 |
 
 Android System WebView is supplied and maintained by the device. Dino does not bundle or fork a browser engine. Verify the generated release dependency report and packaged notices before distribution.

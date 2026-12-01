@@ -101,7 +101,7 @@ function cleanTab(value: unknown, now: number): BrowserTab | null {
     id,
     now: finiteNumber(source.createdAt, now),
     url,
-    title: typeof source.title === 'string' ? source.title.slice(0, 200) : undefined,
+    title: url !== LOCAL_NEW_TAB_URL && typeof source.title === 'string' ? source.title.slice(0, 200) : undefined,
     active: false,
   });
 }

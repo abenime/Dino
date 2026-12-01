@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { reduceAwakening, type AwakeningState } from './lib/awakening/reducer';
-  import { getTheme, themeStyle } from './lib/browser/themes';
+  import { getDino, getTheme, themeStyle } from './lib/browser/themes';
   import BrowserShell from './lib/components/BrowserShell.svelte';
   import Runner from './lib/game/Runner.svelte';
   import { browserStore } from './lib/stores/browser';
@@ -85,9 +85,8 @@
     <BrowserShell state={$browserStore} {browserVisible} />
   {:else}
     <div class="loading-shell" role="status">
-      <span class="loading-mark">D</span>
-      <strong>DINO</strong>
-      <small>WAKING WEBVIEW2</small>
+      <img src={getDino($browserStore.settings.dinoId).assetUrl} alt="" />
+      <span>Starting Dino…</span>
     </div>
   {/if}
 

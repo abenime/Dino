@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { spritePixels } from '../../../tools/generate-pixel-art.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'src-tauri', 'icons');
 mkdirSync(root, { recursive: true });
@@ -28,35 +29,38 @@ function chunk(type, data) {
   return output;
 }
 
+// A 32x32 tile: a charcoal square with stepped corners, the mascot, and a grass strip.
+const CORNER_INSETS = [5, 3, 2, 1, 1];
+const sprite = spritePixels('tyrannosaurus');
+
+function iconColor(x, y) {
+  const inset = CORNER_INSETS[Math.min(y, 31 - y)] ?? 0;
+  if (x < inset || x > 31 - inset) return null;
+  const dino = sprite[y - 5]?.[x];
+  if (dino && x > 0 && x < 31) return dino;
+  if (y === 25) return '#E0E0E0';
+  return y > 25 ? '#4A4A4A' : '#35363A';
+}
+
 function iconPixels(size) {
   const pixels = Buffer.alloc(size * size * 4);
-  const set = (x, y, color) => {
-    if (x < 0 || y < 0 || x >= size || y >= size) return;
-    const offset = (y * size + x) * 4;
-    pixels.set(color, offset);
-  };
-  const palette = { bg: [8, 9, 13, 255], glow: [35, 62, 43, 255], body: [139, 255, 157, 255], shadow: [64, 126, 78, 255], eye: [255, 82, 109, 255] };
+  const scale = size / 32;
   for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
-    const distance = Math.hypot(x - size * 0.52, y - size * 0.47) / size;
-    set(x, y, distance < 0.48 ? palette.glow : palette.bg);
+    const color = iconColor(Math.floor(x / scale), Math.floor(y / scale));
+    if (color) pixels.set([...Buffer.from(color.slice(1), 'hex'), 255], (y * size + x) * 4);
   }
-  const grid = 16;
-  const scale = size / grid;
-  const fill = (x, y, width, height, color) => {
-    for (let py = Math.floor(y * scale); py < Math.ceil((y + height) * scale); py += 1)
-      for (let px = Math.floor(x * scale); px < Math.ceil((x + width) * scale); px += 1) set(px, py, color);
-  };
-  fill(3, 5, 9, 6, palette.body);
-  fill(9, 3, 5, 5, palette.body);
-  fill(2, 8, 3, 2, palette.body);
-  fill(4, 10, 2, 4, palette.shadow);
-  fill(9, 10, 2, 4, palette.shadow);
-  fill(4, 4, 2, 2, palette.body);
-  fill(6, 3, 2, 2, palette.body);
-  fill(8, 2, 2, 2, palette.body);
-  fill(12, 4, 1, 1, palette.eye);
-  fill(13, 7, 2, 1, palette.bg);
   return pixels;
+}
+
+function svg() {
+  const rects = [];
+  for (let y = 0; y < 32; y += 1) for (let x = 0; x < 32;) {
+    const color = iconColor(x, y);
+    const start = x;
+    while (x < 32 && iconColor(x, y) === color) x += 1;
+    if (color) rects.push(`<path fill="${color}" d="M${start} ${y}h${x - start}v1H${start}z"/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">\n${rects.join('\n')}\n</svg>\n`;
 }
 
 function png(size) {
@@ -74,6 +78,7 @@ function png(size) {
 const icon32 = png(32);
 const icon128 = png(128);
 const icon256 = png(256);
+writeFileSync(join(root, 'icon.svg'), svg());
 writeFileSync(join(root, '32x32.png'), icon32);
 writeFileSync(join(root, '128x128.png'), icon128);
 writeFileSync(join(root, '128x128@2x.png'), icon256);
