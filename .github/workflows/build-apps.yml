@@ -80,7 +80,7 @@ jobs:
           sudo apt-get install -y --reinstall "$deb"
           sudo apt-get remove -y dino-browser
           test ! -e /opt/Dino/dino-browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dino-linux
           path: apps/linux/release/*.deb
@@ -118,7 +118,7 @@ jobs:
       - name: Build the installer
         working-directory: apps/desktop
         run: npm run tauri -- build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dino-windows
           path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
@@ -196,7 +196,7 @@ jobs:
       - name: Remove the signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/dino-release.p12"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dino-android
           path: out/Dino-Android.apk
