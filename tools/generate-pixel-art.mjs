@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Source of truth for Dino's original sprites. Edit a grid below, then run:
-//   node tools/generate-pixel-art.mjs
-// Legend: # body  b belly  d marking  D far limb  s accent  e eye  w ivory  . empty
+//   node tools/generate-pixel-art.mjs && npm --prefix apps/desktop run icons
+// This writes the shared SVGs plus the animated desktop and Android sprites.
+// Legend: # body  b belly  d marking  D far limb  s accent  r blood  e eye  w ivory  . empty
 // The exposed top edge of every body is highlighted automatically.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+const ROOT = new URL('../', import.meta.url);
 const WIDTH = 32;
 const HEIGHT = 20;
 const SCALE = 2;
@@ -15,34 +17,54 @@ const EYE = '#17181B';
 const sprites = {
   tyrannosaurus: {
     title: 'Pixel Tyrannosaurus',
-    desc: 'A striped black-and-white tyrannosaurus leaning forward with a long tail, pale belly, and toothy jaw.',
-    colors: { '#': '#BEBEBE', h: '#FFFFFF', b: '#EBEBEB', d: '#6E6E6E', D: '#6E6E6E', s: '#EBEBEB', w: '#FFFFFF' },
+    desc: 'A crouching grey horned tyrannosaurus with a spined back, gaping fangs, and blood running from a red eye.',
+    colors: { '#': '#A6A6A6', h: '#F2F2F2', b: '#D0D0D0', d: '#4A4A4A', D: '#606060', s: '#D0D0D0', w: '#FFFFFF', e: '#3D070C', r: '#E5202B' },
+    drip: [21, 12],
     grid: `
-....................########
-...................##########
-..................####we######
-..................####ee#######
-..................#############
-.................##############
-................#####wbwbwbwb
-.#.............#####bb
-###...........d#####bbbbbbb
-####.......##d###d##bbb
-.#####..###d##d###d#bb
-..##########d##d####bb##
-....###############bb..#w
-......############bb.##
-........DDD######bb...#w
-.........DDD.####
-..........DD..###
-.........DD...##
-.........DD...##
-.........DDDw.####w`,
+......................w..w
+.................w...ww.ww
+.............w...##.########
+.........w...ww.####eeee#####
+......w..ww..#######erre######
+......ww.##.########rree#######
+#.....##########d###r##########
+##...####d##d##d####r#eweeweew
+.##.####d##d##d##d##r#eweeeeew
+..#########d##d##d###reeeeeee
+...##########d##d##bbreeweewew
+.....##############bb.#########
+.......###########bb....######
+........#########bb.##
+.......DDD#####b....w#w
+......DDD..####......w
+......DD....####
+.......DD....###
+.......DD...###
+.....wDwD..w#w#`,
+    // Hand-drawn running legs: each replaces the rows from legsFrom down.
+    legsFrom: 14,
+    strides: [
+      `
+.....DDDD######b....w#w
+...DDDD....#####.....w
+..DDD........####
+.wDD...........###
+.w..............###
+...............w#w#w`,
+      `
+......#######DDD....w#w
+....####....DDDDD....w
+...###.........DDD
+..w##...........DD
+..w.............DD
+...............wDwDw`,
+    ],
   },
   triceratops: {
     title: 'Pixel Triceratops',
     desc: 'A sturdy coral triceratops with a golden frill, three ivory horns, and dark spots.',
     colors: { '#': '#E0745C', h: '#F7A58B', b: '#F8D7B0', d: '#B04F45', D: '#8E3F3C', s: '#F2B84B' },
+    legsFrom: 14,
     grid: `
 
 
@@ -69,6 +91,7 @@ const sprites = {
     title: 'Pixel Velociraptor',
     desc: 'A lean blue velociraptor with an orange feather crest, banded tail, and raised claws.',
     colors: { '#': '#4C9FD8', h: '#8FD0F5', b: '#E6F0DC', d: '#2B6CA3', D: '#28577F', s: '#F58F4A' },
+    legsFrom: 14,
     grid: `
 
 ...................ss
@@ -95,6 +118,7 @@ const sprites = {
     title: 'Pixel Stegosaurus',
     desc: 'An olive stegosaurus with tall orange back plates and an ivory spiked tail.',
     colors: { '#': '#9BB84E', h: '#C8DF7C', b: '#F0E8B4', d: '#6E8C36', D: '#566F2C', s: '#F08A4B' },
+    legsFrom: 15,
     grid: `
 
 .............ss
@@ -120,6 +144,7 @@ w.#########d##d##d#######.####
     title: 'Pixel Ankylosaurus',
     desc: 'A low sandy ankylosaurus covered in studded armour with a heavy tail club.',
     colors: { '#': '#C99A5B', h: '#EBC888', b: '#F3E0B5', d: '#936A3D', D: '#76532F', s: '#7E8794' },
+    legsFrom: 15,
     grid: `
 
 
@@ -145,6 +170,7 @@ ssss#####d##d##d##d####we##
     title: 'Pixel Spinosaurus',
     desc: 'A teal spinosaurus with a tall striped magenta sail and a long narrow snout.',
     colors: { '#': '#35AFA6', h: '#7BE0CF', b: '#EDE9BE', d: '#B83F71', D: '#216B6B', s: '#F0669A' },
+    legsFrom: 15,
     grid: `
 ...........sss
 .........ssdssds
@@ -171,6 +197,7 @@ ssss#####d##d##d##d####we##
     title: 'Pixel Parasaurolophus',
     desc: 'A lavender parasaurolophus with a long yellow crest sweeping behind its head.',
     colors: { '#': '#A987E0', h: '#D3BDF8', b: '#F4E4EC', d: '#7C5BB8', D: '#604692', s: '#F5CB5C' },
+    legsFrom: 15,
     grid: `
 .............ss
 ..............sss
@@ -197,6 +224,7 @@ ssss#####d##d##d##d####we##
     title: 'Pixel Brachiosaurus',
     desc: 'A golden brachiosaurus with a tall upright neck, freckled back, and pillar legs.',
     colors: { '#': '#E5AF45', h: '#FBD97D', b: '#FBEDC0', d: '#B67D2B', D: '#8F6125', s: '#FBEDC0' },
+    legsFrom: 15,
     grid: `
 .....................#####
 ....................##we####
@@ -263,27 +291,169 @@ function polygon(rects, fill) {
   return `<polygon fill="${fill}" points="${points.map(([x, y]) => `${x * SCALE},${y * SCALE}`).join(' ')}"/>`;
 }
 
+function palette(name) {
+  return { w: IVORY, e: EYE, ...sprites[name].colors };
+}
+
+function cellColors(cells, name) {
+  const colors = palette(name);
+  return cells.map((row) => row.map((cell) => colors[cell] ?? null));
+}
+
 /** Returns a 20x32 grid of hex colours (or null) so app icons can reuse a sprite. */
 export function spritePixels(name) {
-  const colors = { w: IVORY, e: EYE, ...sprites[name].colors };
-  return parse(sprites[name].grid, name).map((row) => row.map((cell) => colors[cell] ?? null));
+  return cellColors(parse(sprites[name].grid, name), name);
+}
+
+/** Lifts one set of legs while the other pushes back, for sprites without hand-drawn strides. */
+function autoStride(cells, from, liftFar) {
+  const result = cells.map((row, y) => (y < from ? [...row] : row.map(() => '.')));
+  for (const far of [true, false]) {
+    const lifted = far === liftFar;
+    for (let y = from; y < HEIGHT; y += 1) for (let x = 0; x < WIDTH; x += 1) {
+      const cell = cells[y][x];
+      if (cell === '.' || (cell === 'D') !== far) continue;
+      const toY = lifted ? y - 2 : y;
+      const toX = x + (lifted ? 1 : -1);
+      if (toY >= from && toX >= 0 && toX < WIDTH) result[toY][toX] = cell;
+    }
+  }
+  return result;
+}
+
+/** Standing frame, then two opposite strides. */
+function spriteFrames(name) {
+  const { grid, legsFrom, strides } = sprites[name];
+  const standing = parse(grid, name);
+  const running = strides
+    ? strides.map((legs) => parse([...grid.replace(/^\n/, '').split('\n').slice(0, legsFrom), ...legs.replace(/^\n/, '').split('\n')].join('\n'), name))
+    : [autoStride(standing, legsFrom, false), autoStride(standing, legsFrom, true)];
+  return [standing, ...running].map((cells) => cellColors(cells, name));
+}
+
+/** Frames as rows of digits that index a shared colour list. */
+function encode(name) {
+  const frames = spriteFrames(name);
+  const colors = [...new Set(frames.flat(2).filter(Boolean))];
+  const rows = frames.map((frame) => frame.map((row) => row.map((color) => (color ? colors.indexOf(color) : '.')).join('').replace(/\.+$/, '')));
+  return { colors, frames: rows, drip: sprites[name].drip ?? null };
+}
+
+function pathsByColor(name) {
+  const paths = new Map();
+  spritePixels(name).forEach((row, y) => {
+    for (let x = 0; x < WIDTH;) {
+      const color = row[x];
+      const start = x;
+      while (x < WIDTH && row[x] === color) x += 1;
+      if (color) paths.set(color, `${paths.get(color) ?? ''}M${start},${y}h${x - start}v1h-${x - start}z`);
+    }
+  });
+  return [...paths];
+}
+
+async function writeDesktopSprites() {
+  const entries = Object.keys(sprites).map((name) => `  ${name}: ${JSON.stringify(encode(name))},`);
+  await writeFile(new URL('apps/desktop/src/lib/game/dinoSprites.ts', ROOT), `/* Generated by tools/generate-pixel-art.mjs. Do not edit it directly. */
+import type { DinoId } from '../browser/types';
+
+export interface DinoSprite {
+  /** Digits in each frame row index this list. */
+  readonly colors: readonly string[];
+  /** Standing frame, then two opposite strides. */
+  readonly frames: readonly (readonly string[])[];
+  /** Where blood drips from, in sprite pixels. */
+  readonly drip: readonly number[] | null;
+}
+
+export const DINO_SPRITES: Readonly<Record<DinoId, DinoSprite>> = {
+${entries.join('\n')}
+};
+`);
+}
+
+async function writeAndroidSprites() {
+  const entries = Object.keys(sprites).map((name) => {
+    const { colors, frames, drip } = encode(name);
+    return `        "${name}" to DinoSprite(
+            frames = frames(
+                colors = listOf(${colors.map((color) => `Color(0xFF${color.slice(1)})`).join(', ')}),
+${frames.map((rows) => `                "${rows.join('/')}",`).join('\n')}
+            ),
+            drip = ${drip ? `${drip[0]} to ${drip[1]}` : 'null'},
+        ),`;
+  });
+  const android = new URL('apps/android/app/src/main/', ROOT);
+  await writeFile(new URL('kotlin/dev/dino/browser/ui/dino/DinoSprites.kt', android), `// Generated by tools/generate-pixel-art.mjs. Do not edit it directly.
+package dev.dino.browser.ui.dino
+
+import androidx.compose.ui.graphics.Color
+
+/** Digits in [rows] index [colors]; any other character is transparent. */
+class PixelSprite(val rows: List<String>, val colors: List<Color>)
+
+/** [frames] holds a standing frame, then two opposite strides. [drip] is where blood falls from. */
+class DinoSprite(val frames: List<PixelSprite>, val drip: Pair<Int, Int>?) {
+    /** Cycles stride, pass, opposite stride, pass. */
+    fun running(seconds: Float): PixelSprite = when ((seconds * 12f).toInt() % 4) {
+        0 -> frames[1]
+        2 -> frames[2]
+        else -> frames[0]
+    }
+}
+
+object DinoSprites {
+    fun dino(id: String): DinoSprite = sprites[id] ?: sprites.getValue("tyrannosaurus")
+
+    fun sprite(id: String): PixelSprite = dino(id).frames.first()
+
+    private fun frames(colors: List<Color>, vararg rows: String): List<PixelSprite> =
+        rows.map { PixelSprite(it.split('/'), colors) }
+
+    private val sprites: Map<String, DinoSprite> = mapOf(
+${entries.join('\n')}
+    )
+}
+`);
+
+  const mascot = pathsByColor('tyrannosaurus');
+  await writeFile(new URL('res/drawable/ic_launcher_foreground.xml', android), `<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.75"
+        android:scaleY="1.75"
+        android:translateX="26"
+        android:translateY="36.5">
+${mascot.map(([color, path]) => `        <path\n            android:fillColor="${color}"\n            android:pathData="${path}" />`).join('\n')}
+    </group>
+</vector>
+`);
+  const inline = `<svg class="dino" viewBox="0 0 ${WIDTH} ${HEIGHT}" shape-rendering="crispEdges" aria-hidden="true">${mascot.map(([color, path]) => `<path fill="${color}" d="${path}"/>`).join('')}</svg>`;
+  for (const page of ['assets/newtab.html', 'assets/offline.html']) {
+    const file = new URL(page, android);
+    await writeFile(file, (await readFile(file, 'utf8')).replace(/<svg class="dino"[\s\S]*?<\/svg>/, () => inline));
+  }
 }
 
 async function main() {
-  const output = fileURLToPath(new URL('../shared/assets/dinos/', import.meta.url));
   for (const [name, sprite] of Object.entries(sprites)) {
     const cells = parse(sprite.grid, name);
-    const colors = { w: IVORY, e: EYE, ...sprite.colors };
-    const order = ['D', '#', 'h', 'b', 's', 'd', 'w', 'e'];
+    const colors = palette(name);
+    const order = ['D', '#', 'h', 'b', 's', 'd', 'w', 'e', 'r'];
     const shapes = order.flatMap((key, index) => {
       const rects = cover(cells, key, new Set(order.slice(index + 1)));
       return rects.length ? [polygon(rects, colors[key])] : [];
     });
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH * SCALE} ${HEIGHT * SCALE}" width="${WIDTH * SCALE}" height="${HEIGHT * SCALE}" shape-rendering="crispEdges" role="img" aria-labelledby="${name}-title ${name}-desc">\n`
       + `<title id="${name}-title">${sprite.title}</title><desc id="${name}-desc">${sprite.desc}</desc>\n${shapes.join('\n')}\n</svg>\n`;
-    await writeFile(`${output}${name}.svg`, svg);
+    await writeFile(new URL(`shared/assets/dinos/${name}.svg`, ROOT), svg);
     console.log(`${name}: ${svg.length} bytes`);
   }
+  await writeDesktopSprites();
+  await writeAndroidSprites();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

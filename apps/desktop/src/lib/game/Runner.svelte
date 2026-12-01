@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getDino } from '../browser/themes';
   import type { DinoId } from '../browser/types';
+  import { DINO_SPRITES } from './dinoSprites';
   import {
     GROUND_Y,
     RUNNER_HEIGHT,
@@ -53,17 +54,7 @@
   let ducking = false;
   let completed = false;
   let deathAt = 0;
-  let dinoImage: HTMLImageElement | null = null;
-  let loadedDinoUrl = '';
   $: dino = getDino(dinoId);
-  $: if (dino.assetUrl !== loadedDinoUrl && typeof Image !== 'undefined') {
-    loadedDinoUrl = dino.assetUrl;
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => { dinoImage = image; };
-    image.onerror = () => { dinoImage = null; };
-    image.src = dino.assetUrl;
-  }
   $: score = Math.floor(runner.score);
   $: skipAvailable = canSkipRunner(runner);
 
@@ -99,21 +90,33 @@
     }
   }
 
+  const STRIDE_FRAMES = [1, 0, 2, 0];
+  const DINO_PIXEL = 3;
+
   function drawPixelDino(ctx: CanvasRenderingContext2D): void {
-    const x = 72;
-    const y = runner.playerY;
-    const bob = runner.ducking ? 0 : Math.floor(runner.activeSeconds * 11) % 2 === 0 ? 0 : 2;
-    const width = runner.ducking ? 104 : 96;
-    const height = runner.ducking ? 40 : 60;
-    const top = Math.round(runner.ducking ? y - height : y - height + bob);
+    const sprite = DINO_SPRITES[dinoId];
+    const airborne = runner.playerY < GROUND_Y - 0.5;
+    const step = Math.floor(runner.activeSeconds * 12) % STRIDE_FRAMES.length;
+    const frame = sprite.frames[airborne ? 1 : STRIDE_FRAMES[step]];
+    const left = 72;
+    // Ducking squashes the sprite to two thirds of its height.
+    const rowHeight = runner.ducking ? 2 : DINO_PIXEL;
+    const top = Math.round(runner.playerY) - frame.length * rowHeight;
+    frame.forEach((row, y) => [...row].forEach((cell, x) => {
+      const color = sprite.colors[Number(cell)];
+      if (!color) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(left + x * DINO_PIXEL, top + y * rowHeight, DINO_PIXEL, rowHeight);
+    }));
 
-    if (dinoImage?.complete && dinoImage.naturalWidth > 0) {
-      ctx.drawImage(dinoImage, x, top, width, height);
-      return;
+    if (!sprite.drip) return;
+    const [dripX, dripY] = sprite.drip;
+    ctx.fillStyle = '#E5202B';
+    for (const offset of [0, 4]) {
+      const fall = (runner.activeSeconds * 9 + offset) % 8;
+      const y = top + Math.floor(dripY + fall) * rowHeight;
+      if (y < GROUND_Y) ctx.fillRect(left + (dripX - Math.floor(fall / 3)) * DINO_PIXEL, y, DINO_PIXEL, DINO_PIXEL);
     }
-
-    ctx.fillStyle = '#BEBEBE';
-    ctx.fillRect(x + 12, top + 12, width - 24, height - 12);
   }
 
   function render(): void {

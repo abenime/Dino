@@ -15,6 +15,9 @@ import {
 } from '../browser/tabs';
 import {
   LOCAL_NEW_TAB_URL,
+  isInternalUrl,
+  localPageTitle,
+  type InternalUrl,
   type Bookmark,
   type BrowserEvent,
   type BrowserSettings,
@@ -52,10 +55,12 @@ function snapshotFromState(state: BrowserState): BrowserSnapshot {
 }
 
 function titleForUrl(url: string): string {
+  const local = localPageTitle(url);
+  if (local) return local;
   try {
     return new URL(url).hostname.replace(/^www\./, '');
   } catch {
-    return url === LOCAL_NEW_TAB_URL ? 'New tab' : 'Untitled';
+    return 'Untitled';
   }
 }
 
@@ -204,7 +209,7 @@ function handleEvent(event: BrowserEvent): void {
     return;
   }
   if (event.type === 'download-created') {
-    commit((state) => ({ ...state, downloads: [event.download, ...state.downloads].slice(0, 100), panel: 'downloads' }));
+    commit((state) => ({ ...state, downloads: [event.download, ...state.downloads].slice(0, 100), panel: null, paletteOpen: false }));
     return;
   }
   if (event.type === 'download-progress') {
@@ -297,13 +302,24 @@ export const browserStore = {
     setStatus('The awakening could not finish. The trial is ready to retry.');
   },
 
-  newTab(isPrivate = false): string {
+  /** Opens a built-in page in its own tab, or switches to it when it is already open. */
+  openPage(url: InternalUrl): void {
+    const open = get(store).tabs.find((tab) => tab.url === url && !tab.isPrivate);
+    if (open) {
+      this.activateTab(open.id);
+      commit((state) => ({ ...state, panel: null, paletteOpen: false }), false);
+      return;
+    }
+    this.newTab(false, url);
+  },
+
+  newTab(isPrivate = false, url: string = LOCAL_NEW_TAB_URL): string {
     const current = get(store);
     if (current.tabs.length >= 30) {
       setStatus('Close a tab before opening another. Dino caps sessions at 30 tabs.');
       return current.activeTabId;
     }
-    const tab = createTab({ isPrivate });
+    const tab = createTab({ isPrivate, url });
     commit((state) => {
       const collection = activateTab(
         { tabs: [...state.tabs, { ...tab, lifecycle: 'background' }], activeTabId: state.activeTabId },
@@ -426,7 +442,8 @@ export const browserStore = {
       return {
         ...current,
         tabs: updateTab(navigateTab(current.tabs, targetId, url), targetId, {
-          canGoBack: Boolean(previous?.canGoBack || gainedHistory),
+          // Leaving a website for a built-in page closes its native view, so there is no history left.
+          canGoBack: intent.kind !== 'local' && Boolean(previous?.canGoBack || gainedHistory),
           canGoForward: false,
         }),
         panel: null,
@@ -450,6 +467,8 @@ export const browserStore = {
 
   navigationAction(action: 'back' | 'forward' | 'reload' | 'stop'): void {
     const state = get(store);
+    const current = state.tabs.find((tab) => tab.id === state.activeTabId);
+    if (current && (current.url === LOCAL_NEW_TAB_URL || isInternalUrl(current.url))) return;
     if (action === 'stop') commit((current) => ({ ...current, tabs: updateTab(current.tabs, current.activeTabId, { loading: false }) }), false);
     if (action === 'reload') commit((current) => ({ ...current, tabs: updateTab(current.tabs, current.activeTabId, { loading: true }) }), false);
     if (action === 'back') commit((current) => ({ ...current, tabs: updateTab(current.tabs, current.activeTabId, { canGoForward: true }) }), false);
@@ -468,6 +487,10 @@ export const browserStore = {
         : [{ id: makeId('bookmark'), title: tab.title, url: tab.url, createdAt: Date.now() }, ...state.bookmarks].slice(0, 250);
       return { ...state, bookmarks, statusMessage: existing ? 'Bookmark removed.' : 'Bookmark saved.' };
     });
+  },
+
+  removeBookmark(id: string): void {
+    commit((state) => ({ ...state, bookmarks: state.bookmarks.filter((bookmark) => bookmark.id !== id) }));
   },
 
   setPanel(panel: PanelId): void {
@@ -564,7 +587,7 @@ export const browserStore = {
   },
 
   clearDownloads(): void {
-    commit((state) => ({ ...state, downloads: state.downloads.filter((item) => item.status === 'downloading') }));
+    commit((state) => ({ ...state, downloads: state.downloads.filter((item) => ['downloading', 'pending', 'awaiting-confirmation'].includes(item.status)) }));
   },
 
   decidePermission(decision: 'allow-once' | 'deny'): void {

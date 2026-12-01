@@ -1,19 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { computeWebviewLayout } from '../browser/geometry';
-  import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, type BrowserState, type BrowserTab } from '../browser/types';
+  import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, isInternalUrl, type BrowserState, type BrowserTab } from '../browser/types';
   import Runner from '../game/Runner.svelte';
   import { browserStore } from '../stores/browser';
+  import AppMenu from './AppMenu.svelte';
   import BookmarksBar from './BookmarksBar.svelte';
   import BrowserPreview from './BrowserPreview.svelte';
   import CommandPalette from './CommandPalette.svelte';
+  import DownloadPrompt from './DownloadPrompt.svelte';
+  import InternalPage from './InternalPage.svelte';
   import NewTab from './NewTab.svelte';
   import OfflinePage from './OfflinePage.svelte';
   import PermissionPrompt from './PermissionPrompt.svelte';
-  import SidePanel from './SidePanel.svelte';
   import StatusToast from './StatusToast.svelte';
   import TabStrip from './TabStrip.svelte';
   import Toolbar from './Toolbar.svelte';
+  import { closeWindow } from './windowClose';
 
   export let state: BrowserState;
   export let browserVisible: boolean;
@@ -31,7 +34,8 @@
     ? state.tabs.find((tab) => tab.id === state.split.secondaryTabId) ?? null
     : null;
   $: visibleTabs = [activeTab, ...(secondaryTab && secondaryTab.id !== activeTab.id ? [secondaryTab] : [])].filter(Boolean) as BrowserTab[];
-  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest);
+  $: pendingDownload = state.downloads.find((item) => item.status === 'awaiting-confirmation');
+  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest || pendingDownload);
   $: pageKey = `${state.activeTabId}:${activeTab?.url}`;
   // Switching tabs, navigating, or replaying the awakening closes free play.
   $: if (playing && (!browserVisible || pageKey !== playingOn)) playing = false;
@@ -69,7 +73,7 @@
   function canStartGame(event: KeyboardEvent): boolean {
     if (event.code !== 'Space' || event.repeat || event.defaultPrevented) return false;
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return false;
-    if (!browserVisible || playing || overlayOpen || !activeTab || page(activeTab) === 'remote') return false;
+    if (!browserVisible || playing || overlayOpen || !activeTab || !['newtab', 'offline'].includes(page(activeTab))) return false;
     return !(event.target instanceof Element && event.target.closest('input, select, textarea, button, [role="button"]'));
   }
 
@@ -114,9 +118,10 @@
     draggingSplit = false;
   }
 
-  function page(tab: BrowserTab): 'newtab' | 'offline' | 'remote' {
+  function page(tab: BrowserTab): 'newtab' | 'offline' | 'internal' | 'remote' {
     if (tab.url === LOCAL_NEW_TAB_URL) return 'newtab';
     if (tab.url === LOCAL_OFFLINE_URL) return 'offline';
+    if (isInternalUrl(tab.url)) return 'internal';
     return 'remote';
   }
 
@@ -147,10 +152,16 @@
       browserStore.toggleSplit();
     } else if (modifier && event.key.toLowerCase() === 'h') {
       event.preventDefault();
-      browserStore.setPanel('history');
+      browserStore.openPage('dino://history');
     } else if (modifier && event.key.toLowerCase() === 'j') {
       event.preventDefault();
-      browserStore.setPanel('downloads');
+      browserStore.openPage('dino://downloads');
+    } else if (modifier && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      browserStore.toggleBookmark();
+    } else if (modifier && event.key.toLowerCase() === 'q') {
+      event.preventDefault();
+      void closeWindow();
     } else if (modifier && event.key.toLowerCase() === 'r') {
       event.preventDefault();
       browserStore.navigationAction('reload');
@@ -207,6 +218,8 @@
               <NewTab {state} {tab} onNavigate={(value, tabId) => browserStore.navigate(value, tabId)} />
             {:else if page(tab) === 'offline'}
               <OfflinePage {tab} dinoId={state.settings.dinoId} onRetry={() => browserStore.navigationAction('reload')} />
+            {:else if isInternalUrl(tab.url)}
+              <InternalPage {state} {tab} url={tab.url} />
             {:else}
               <BrowserPreview {tab} />
             {/if}
@@ -217,8 +230,9 @@
     {#if playing}
       <Runner endless dinoId={state.settings.dinoId} reducedMotion={state.settings.reducedMotion} paused={overlayOpen} onExit={() => { playing = false; }} />
     {/if}
-    <SidePanel {state} />
   </main>
+  {#if pendingDownload && page(activeTab) !== 'internal'}<DownloadPrompt download={pendingDownload} />{/if}
+  {#if state.panel === 'menu'}<AppMenu {state} {playing} onPlay={toggleGame} />{/if}
   <CommandPalette {state} />
   <PermissionPrompt />
   <StatusToast />

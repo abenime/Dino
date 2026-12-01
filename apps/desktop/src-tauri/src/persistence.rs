@@ -354,7 +354,7 @@ fn validate_browser_url(value: &str, allow_local: bool) -> Result<(), String> {
     if value.len() > MAX_URL || value.chars().any(char::is_control) {
         return Err("saved URL is outside supported bounds".into());
     }
-    if allow_local && matches!(value, "dino://newtab" | "dino://offline") {
+    if allow_local && crate::browser_manager::is_local_url(value) {
         return Ok(());
     }
     let url = Url::parse(value).map_err(|_| "saved URL is malformed")?;

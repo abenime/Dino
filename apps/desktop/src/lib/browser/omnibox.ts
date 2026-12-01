@@ -1,4 +1,4 @@
-import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, type SearchEngineId } from './types';
+import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, isInternalUrl, type SearchEngineId } from './types';
 
 export type NavigationIntent =
   | { kind: 'local'; url: string }
@@ -109,6 +109,8 @@ export function routeOmnibox(input: string, searchTemplate = SEARCH_TEMPLATES.du
 }
 
 export function resolveOmniboxInput(rawInput: string, engine: SearchEngineId): NavigationIntent {
+  const local = rawInput.trim().toLowerCase();
+  if (local === LOCAL_NEW_TAB_URL || isInternalUrl(local)) return { kind: 'local', url: local };
   const outcome = routeOmnibox(rawInput, SEARCH_TEMPLATES[engine]);
   if (outcome.action === 'reject') return { kind: 'rejected', reason: outcome.reason };
   if (outcome.action === 'search') return { kind: 'search', query: outcome.query, url: outcome.uri };
@@ -118,6 +120,7 @@ export function resolveOmniboxInput(rawInput: string, engine: SearchEngineId): N
 export function formatDisplayUrl(url: string): string {
   if (url === LOCAL_NEW_TAB_URL) return '';
   if (url === LOCAL_OFFLINE_URL) return 'Offline';
+  if (isInternalUrl(url)) return url;
 
   try {
     const parsed = new URL(url);

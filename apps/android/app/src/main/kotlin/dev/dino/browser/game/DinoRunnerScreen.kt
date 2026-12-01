@@ -191,7 +191,7 @@ private fun RunnerCanvas(state: RunnerState, onJump: () -> Unit, modifier: Modif
     val far = Color(0xFF2D2D2D)
     val near = Color(0xFF3E3E3E)
     val star = Color(0xFF9E9E9E)
-    val dino = DinoSprites.sprite("tyrannosaurus")
+    val dino = DinoSprites.dino("tyrannosaurus")
     Canvas(
         modifier = modifier
             .semantics { contentDescription = "Runner game. Score ${state.displayedScore}. ${state.deaths} deaths." }
@@ -224,7 +224,19 @@ private fun RunnerCanvas(state: RunnerState, onJump: () -> Unit, modifier: Modif
 
             val jump = state.dinoHeight * size.height * 1.6f
             // The collision zone spans 12-29% of the width, so the sprite sits over it.
-            drawSprite(dino, Offset(size.width * .13f, ground - 20f * pixel - jump), pixel)
+            val left = floor(size.width * .13f)
+            val top = floor(ground - 20f * pixel - jump)
+            val frame = if (state.dinoHeight > 0f) dino.frames[1] else dino.running(state.activeSeconds)
+            drawSprite(frame, Offset(left, top), pixel)
+            dino.drip?.let { (dripX, dripY) ->
+                listOf(0f, 4f).forEach { offset ->
+                    val fall = (state.activeSeconds * 9f + offset) % 8f
+                    val y = top + floor(dripY + fall) * pixel
+                    if (y < ground) {
+                        drawRect(Color(0xFFE5202B), Offset(left + (dripX - floor(fall / 3f)) * pixel, y), Size(pixel, pixel))
+                    }
+                }
+            }
             drawSprite(Mushroom, Offset(state.obstacleX * size.width, ground - 14f * pixel), pixel * 2f)
         }
     }

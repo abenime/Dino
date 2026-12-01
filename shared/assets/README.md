@@ -14,7 +14,7 @@ All SVG files in this directory were drawn for Dino from integer-aligned geometr
 
 ### Dinosaurs
 
-The eight dinosaur files use distinct proportions and identifying silhouettes: Tyrannosaurus is black and white with a large jaw and small arms; Triceratops has a frill and three horns; Velociraptor has a lean tail and raised sickle claw; Stegosaurus has plates and tail spikes; Ankylosaurus has armor and a club; Spinosaurus has a tall sail and long snout; Parasaurolophus has a swept crest; Brachiosaurus has an elevated neck and pillar legs.
+The eight dinosaur files use distinct proportions and identifying silhouettes: Tyrannosaurus is a crouching grey beast with horns, back spines, gaping fangs, and a bleeding red eye; Triceratops has a frill and three horns; Velociraptor has a lean tail and raised sickle claw; Stegosaurus has plates and tail spikes; Ankylosaurus has armor and a club; Spinosaurus has a tall sail and long snout; Parasaurolophus has a swept crest; Brachiosaurus has an elevated neck and pillar legs.
 
 The dinosaur SVGs are generated from the hand-drawn grids in `tools/generate-pixel-art.mjs`; edit a grid there and rerun the script rather than editing the SVG output.
 

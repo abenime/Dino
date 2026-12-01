@@ -1,17 +1,9 @@
 <script lang="ts">
-  import { browserStore } from '../stores/browser';
   import { isTauriRuntime, desktopBridge } from '../bridge/desktop';
   import Icon from './Icon.svelte';
+  import { closeWindow } from './windowClose';
 
   const desktop = isTauriRuntime();
-
-  async function closeWindow(): Promise<void> {
-    try {
-      await browserStore.flush();
-    } finally {
-      await desktopBridge.windowAction('close');
-    }
-  }
 </script>
 
 {#if desktop}

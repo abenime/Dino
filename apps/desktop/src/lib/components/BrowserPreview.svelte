@@ -2,6 +2,7 @@
   import { isTauriRuntime } from '../bridge/desktop';
   import type { BrowserTab } from '../browser/types';
   import Icon from './Icon.svelte';
+  import SiteTile from './SiteTile.svelte';
 
   export let tab: BrowserTab;
   const desktop = isTauriRuntime();
@@ -10,7 +11,8 @@
 <section class="preview" class:desktop aria-label={`Page content for ${tab.title}`}>
   {#if desktop}
     <div class="native-placeholder">
-      Loading page…
+      <SiteTile title={tab.title} size={48} />
+      <span>{tab.title}</span>
     </div>
   {:else}
     <div class="preview-notice">
@@ -32,5 +34,5 @@
   iframe { width: 100%; height: 100%; border: 0; background: #FFFFFF; }
   .preview-notice { position: absolute; z-index: 2; left: 14px; bottom: 14px; max-width: min(560px, calc(100% - 28px)); display: flex; gap: 14px; align-items: center; padding: 12px 14px; background: var(--surface); color: var(--muted); clip-path: var(--notch); font-size: 13px; pointer-events: none; }
   .preview-notice div { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; color: var(--accent); }
-  .native-placeholder { height: 100%; display: grid; place-content: center; background: var(--void); color: var(--muted); }
+  .native-placeholder { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; background: var(--void); color: var(--muted); font-size: 16px; }
 </style>

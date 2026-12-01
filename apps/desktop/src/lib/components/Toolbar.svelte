@@ -60,8 +60,8 @@
 
   <div class="shell-actions">
     <button class:active={state.split.enabled} aria-label="Toggle split view" title="Split view" onclick={() => browserStore.toggleSplit()}><Icon name="split" /></button>
-    <button class:active={state.panel === 'downloads'} aria-label="Downloads" title="Downloads" onclick={() => browserStore.setPanel('downloads')}><Icon name="download" /></button>
-    <button class:active={state.panel !== null && state.panel !== 'downloads'} aria-label="Browser menu" title="Bookmarks, history, and settings" onclick={() => browserStore.setPanel(state.panel ? null : 'bookmarks')}><Icon name="menu" /></button>
+    <button class:active={activeTab?.url === 'dino://downloads'} aria-label="Downloads" title="Downloads (Ctrl+J)" onclick={() => browserStore.openPage('dino://downloads')}><Icon name="download" /></button>
+    <button class:active={state.panel === 'menu'} aria-label="Browser menu" title="Menu" aria-haspopup="menu" aria-expanded={state.panel === 'menu'} onclick={() => browserStore.setPanel('menu')}><Icon name="menu" /></button>
   </div>
 </div>
 

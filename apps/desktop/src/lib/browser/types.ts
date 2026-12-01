@@ -3,11 +3,30 @@ import type { SharedDinosaurId, SharedThemeId } from '../generated/shared-contra
 export const LOCAL_NEW_TAB_URL = 'dino://newtab';
 export const LOCAL_OFFLINE_URL = 'dino://offline';
 
+/** Built-in pages that open in a normal tab. Keep in step with LOCAL_PAGES in browser_manager.rs. */
+export const INTERNAL_PAGES = {
+  'dino://settings': 'Settings',
+  'dino://history': 'History',
+  'dino://bookmarks': 'Bookmarks',
+  'dino://downloads': 'Downloads',
+} as const;
+export type InternalUrl = keyof typeof INTERNAL_PAGES;
+
+export function isInternalUrl(url: string): url is InternalUrl {
+  return Object.hasOwn(INTERNAL_PAGES, url);
+}
+
+/** Title for a page Dino draws itself, or null for a website. */
+export function localPageTitle(url: string): string | null {
+  if (url === LOCAL_NEW_TAB_URL) return 'New tab';
+  return isInternalUrl(url) ? INTERNAL_PAGES[url] : null;
+}
+
 export type ThemeId = SharedThemeId;
 export type DinoId = SharedDinosaurId;
 export type SearchEngineId = 'duckduckgo' | 'brave' | 'bing';
 export type TabLifecycle = 'active' | 'background' | 'sleeping' | 'discarded';
-export type PanelId = 'bookmarks' | 'history' | 'downloads' | 'settings' | null;
+export type PanelId = 'menu' | null;
 export type DownloadStatus = 'pending' | 'awaiting-confirmation' | 'downloading' | 'complete' | 'cancelled' | 'failed';
 export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications' | 'clipboard' | 'midi';
 export type PermissionDecision = 'allow-once' | 'deny';

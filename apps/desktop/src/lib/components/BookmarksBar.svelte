@@ -13,7 +13,7 @@
       <SiteTile title={bookmark.title} /><span>{bookmark.title}</span>
     </button>
   {/each}
-  <button class="all" onclick={() => browserStore.setPanel('bookmarks')}><Icon name="bookmark" size={11} /><span>All bookmarks</span></button>
+  <button class="all" onclick={() => browserStore.openPage('dino://bookmarks')}><Icon name="bookmark" size={11} /><span>All bookmarks</span></button>
 </nav>
 
 <style>

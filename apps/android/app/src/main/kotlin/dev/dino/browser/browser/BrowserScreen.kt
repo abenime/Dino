@@ -1,5 +1,7 @@
 package dev.dino.browser.browser
 
+import android.app.DownloadManager
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +31,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -65,6 +68,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
@@ -107,6 +111,7 @@ fun BrowserScreen(
     val downloadPrompt by runtime.downloadPrompt.collectAsStateWithLifecycle()
     val permissionPrompt by permissions.prompt.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val omniboxState = if (viewModel.privateMode) remember { mutableStateOf("") } else rememberSaveable { mutableStateOf("") }
@@ -249,6 +254,9 @@ fun BrowserScreen(
                                     MenuAction.SHARE -> onShare(page.title, page.url)
                                     MenuAction.COPY -> onCopy(page.url)
                                     MenuAction.EXTERNAL -> runtime.openCurrentExternally()
+                                    MenuAction.DOWNLOADS -> runCatching {
+                                        context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+                                    }.onFailure { viewModel.message("No downloads app is available") }
                                     MenuAction.SETTINGS -> panel = BrowserPanel.SETTINGS
                                 }
                             },
@@ -539,7 +547,7 @@ private fun TabCountButton(count: Int, onClick: () -> Unit) {
     }
 }
 
-private enum class MenuAction { NEW_TAB, PRIVATE, BOOKMARK, BOOKMARKS, HISTORY, FIND, DESKTOP, PROTECTION, ZOOM, SHARE, COPY, EXTERNAL, SETTINGS }
+private enum class MenuAction { NEW_TAB, PRIVATE, BOOKMARK, BOOKMARKS, HISTORY, DOWNLOADS, FIND, DESKTOP, PROTECTION, ZOOM, SHARE, COPY, EXTERNAL, SETTINGS }
 
 @Composable
 private fun BrowserMenu(
@@ -550,29 +558,50 @@ private fun BrowserMenu(
     onDismiss: () -> Unit,
     onAction: (MenuAction) -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        MenuItem("New tab", PixelIcons.Plus) { onAction(MenuAction.NEW_TAB) }
-        if (!privateMode) MenuItem("New private window", PixelIcons.Private) { onAction(MenuAction.PRIVATE) }
-        if (!privateMode) MenuItem("Bookmark page", PixelIcons.Star) { onAction(MenuAction.BOOKMARK) }
-        if (!privateMode) MenuItem("Bookmarks", PixelIcons.Bookmark) { onAction(MenuAction.BOOKMARKS) }
-        if (!privateMode) MenuItem("History", PixelIcons.History) { onAction(MenuAction.HISTORY) }
-        MenuItem("Find in page", PixelIcons.Search) { onAction(MenuAction.FIND) }
-        MenuItem(if (desktopMode) "Use mobile site" else "Use desktop site", PixelIcons.Computer) { onAction(MenuAction.DESKTOP) }
-        MenuItem(if (protectionDisabled) "Enable protection for site" else "Disable protection for site", PixelIcons.Shield) { onAction(MenuAction.PROTECTION) }
-        MenuItem("Text zoom", PixelIcons.Zoom) { onAction(MenuAction.ZOOM) }
-        MenuItem("Share", PixelIcons.Share) { onAction(MenuAction.SHARE) }
-        MenuItem("Copy link", PixelIcons.Copy) { onAction(MenuAction.COPY) }
-        MenuItem("Open externally", PixelIcons.External) { onAction(MenuAction.EXTERNAL) }
-        MenuItem("Settings", PixelIcons.Settings) { onAction(MenuAction.SETTINGS) }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.width(270.dp),
+        shape = PixelShape.Large,
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        MenuItem("New tab") { onAction(MenuAction.NEW_TAB) }
+        if (!privateMode) MenuItem("New private window") { onAction(MenuAction.PRIVATE) }
+        MenuDivider()
+        if (!privateMode) {
+            MenuItem("History") { onAction(MenuAction.HISTORY) }
+            MenuItem("Bookmarks") { onAction(MenuAction.BOOKMARKS) }
+            MenuItem("Bookmark this page") { onAction(MenuAction.BOOKMARK) }
+        }
+        MenuItem("Downloads") { onAction(MenuAction.DOWNLOADS) }
+        MenuDivider()
+        MenuItem("Find in page") { onAction(MenuAction.FIND) }
+        MenuItem("Text zoom") { onAction(MenuAction.ZOOM) }
+        MenuItem(if (desktopMode) "Use mobile site" else "Use desktop site") { onAction(MenuAction.DESKTOP) }
+        MenuItem(if (protectionDisabled) "Turn on protection for site" else "Turn off protection for site") { onAction(MenuAction.PROTECTION) }
+        MenuDivider()
+        MenuItem("Share") { onAction(MenuAction.SHARE) }
+        MenuItem("Copy link") { onAction(MenuAction.COPY) }
+        MenuItem("Open in another app") { onAction(MenuAction.EXTERNAL) }
+        MenuDivider()
+        MenuItem("Settings") { onAction(MenuAction.SETTINGS) }
     }
 }
 
 @Composable
-private fun MenuItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun MenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = { Icon(icon, null) },
+        text = { Text(label, style = MaterialTheme.typography.bodyLarge) },
         onClick = onClick,
+    )
+}
+
+@Composable
+private fun MenuDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        thickness = 2.dp,
+        color = MaterialTheme.colorScheme.surfaceVariant,
     )
 }
 

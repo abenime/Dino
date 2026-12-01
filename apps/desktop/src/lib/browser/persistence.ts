@@ -2,6 +2,8 @@ import { DEFAULT_SETTINGS, DINO_IDS, THEME_IDS } from './themes';
 import { createTab, normalizeTabs } from './tabs';
 import {
   LOCAL_NEW_TAB_URL,
+  isInternalUrl,
+  localPageTitle,
   type Bookmark,
   type BrowserSettings,
   type BrowserSnapshot,
@@ -94,14 +96,14 @@ function cleanSettings(value: unknown, legacy: boolean): BrowserSettings {
 function cleanTab(value: unknown, now: number): BrowserTab | null {
   const source = record(value);
   if (!source || source.isPrivate === true) return null;
-  const url = safeRemoteUrl(source.url);
+  const url = typeof source.url === 'string' && isInternalUrl(source.url) ? source.url : safeRemoteUrl(source.url);
   if (!url) return null;
   const id = typeof source.id === 'string' && /^tab-[a-z\d-]+$/i.test(source.id) && source.id.length <= 100 ? source.id : undefined;
   return createTab({
     id,
     now: finiteNumber(source.createdAt, now),
     url,
-    title: url !== LOCAL_NEW_TAB_URL && typeof source.title === 'string' ? source.title.slice(0, 200) : undefined,
+    title: localPageTitle(url) === null && typeof source.title === 'string' ? source.title.slice(0, 200) : undefined,
     active: false,
   });
 }

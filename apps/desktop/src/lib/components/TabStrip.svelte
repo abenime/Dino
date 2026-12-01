@@ -1,7 +1,7 @@
 <script lang="ts">
   import { browserStore } from '../stores/browser';
   import type { BrowserState } from '../browser/types';
-  import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL } from '../browser/types';
+  import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, isInternalUrl } from '../browser/types';
   import { getDino } from '../browser/themes';
   import Icon from './Icon.svelte';
   import SiteTile from './SiteTile.svelte';
@@ -32,7 +32,7 @@
           {#if tab.loading}<span class="spinner"></span>
           {:else if tab.lifecycle === 'sleeping'}<Icon name="sleep" size={11} />
           {:else if tab.isPrivate}<Icon name="private" size={11} />
-          {:else if tab.url === LOCAL_NEW_TAB_URL || tab.url === LOCAL_OFFLINE_URL}<Icon name="dino" size={11} />
+          {:else if tab.url === LOCAL_NEW_TAB_URL || tab.url === LOCAL_OFFLINE_URL || isInternalUrl(tab.url)}<Icon name="dino" size={11} />
           {:else}<SiteTile title={tab.title} />{/if}
         </span>
         <span class="tab-title">{tab.title}</span>

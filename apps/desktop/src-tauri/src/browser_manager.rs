@@ -21,6 +21,15 @@ use url::Url;
 const SHELL_WINDOW_LABEL: &str = "main";
 const LOCAL_NEW_TAB_URL: &str = "dino://newtab";
 const LOCAL_OFFLINE_URL: &str = "dino://offline";
+/// Pages drawn by the trusted shell, so they never get a child webview.
+const LOCAL_PAGES: [&str; 6] = [
+    LOCAL_NEW_TAB_URL,
+    LOCAL_OFFLINE_URL,
+    "dino://settings",
+    "dino://history",
+    "dino://bookmarks",
+    "dino://downloads",
+];
 
 #[derive(Debug, Clone)]
 struct ManagedTab {
@@ -581,8 +590,8 @@ impl BrowserManager {
     }
 }
 
-fn is_local_url(url: &str) -> bool {
-    matches!(url, LOCAL_NEW_TAB_URL | LOCAL_OFFLINE_URL)
+pub(crate) fn is_local_url(url: &str) -> bool {
+    LOCAL_PAGES.contains(&url)
 }
 
 fn validate_target(target: &str) -> Result<(), String> {
@@ -640,6 +649,8 @@ mod tests {
     fn targets_are_restricted_to_browser_safe_schemes() {
         assert!(validate_target("https://example.com/path").is_ok());
         assert!(validate_target(LOCAL_NEW_TAB_URL).is_ok());
+        assert!(validate_target("dino://downloads").is_ok());
+        assert!(validate_target("dino://unknown").is_err());
         assert!(validate_target("file:///C:/secret.txt").is_err());
         assert!(validate_target("javascript:alert(1)").is_err());
     }

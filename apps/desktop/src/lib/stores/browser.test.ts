@@ -19,7 +19,11 @@ async function harness(snapshot?: BrowserSnapshot) {
   vi.spyOn(desktopBridge, 'setBlocking').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'clearBrowsingData').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'decidePermission').mockResolvedValue(undefined);
-  vi.spyOn(desktopBridge, 'listen').mockResolvedValue(() => undefined);
+  let emit: (event: BrowserEvent) => void = () => undefined;
+  vi.spyOn(desktopBridge, 'listen').mockImplementation(async (handler) => {
+    emit = handler;
+    return () => undefined;
+  });
 
   const { browserStore } = await import('./browser');
   let current!: BrowserState;
@@ -33,6 +37,7 @@ async function harness(snapshot?: BrowserSnapshot) {
     closeTab,
     wakeTab,
     sleepTabs,
+    emit: (event: BrowserEvent) => emit(event),
     state: () => current,
     dispose: () => {
       unsubscribe();
@@ -80,6 +85,36 @@ describe('browser store native lifecycle coordination', () => {
     expect(state.tabs[0].title).toBe('Restored title');
     unsubscribe();
     browserStore.dispose();
+  });
+
+  it('opens built-in pages in one reusable tab and reaches them from the address bar', async () => {
+    const test = await harness();
+    const firstId = test.state().activeTabId;
+    test.browserStore.openPage('dino://downloads');
+    const pageId = test.state().activeTabId;
+    expect(pageId).not.toBe(firstId);
+    expect(test.state().tabs).toHaveLength(2);
+    expect(test.state().tabs[1]).toMatchObject({ url: 'dino://downloads', displayUrl: 'dino://downloads', title: 'Downloads' });
+
+    test.browserStore.activateTab(firstId);
+    test.browserStore.openPage('dino://downloads');
+    expect(test.state().activeTabId).toBe(pageId);
+    expect(test.state().tabs).toHaveLength(2);
+
+    test.browserStore.navigate('dino://settings', firstId);
+    expect(test.state().tabs[0]).toMatchObject({ url: 'dino://settings', title: 'Settings', loading: false, canGoBack: false });
+    test.dispose();
+  });
+
+  it('keeps unfinished downloads when the list is cleared', async () => {
+    const test = await harness();
+    const base = { tabId: test.state().activeTabId, url: 'https://example.com/a.zip', fileName: 'a.zip', isPrivate: false, receivedBytes: 0, createdAt: 1 };
+    test.emit({ type: 'download-created', download: { ...base, id: 'waiting', status: 'awaiting-confirmation' } });
+    test.emit({ type: 'download-created', download: { ...base, id: 'done', status: 'complete' } });
+    test.browserStore.openPage('dino://downloads');
+    test.browserStore.clearDownloads();
+    expect(test.state().downloads.map((item) => item.id)).toEqual(['waiting']);
+    test.dispose();
   });
 
   it('registers the replacement native tab when the final tab closes', async () => {
