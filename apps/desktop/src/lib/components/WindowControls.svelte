@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { isTauriRuntime, desktopBridge } from '../bridge/desktop';
+  import { isNativeRuntime, desktopBridge } from '../bridge/desktop';
   import Icon from './Icon.svelte';
   import { closeWindow } from './windowClose';
 
-  const desktop = isTauriRuntime();
+  const desktop = isNativeRuntime();
 </script>
 
 {#if desktop}

@@ -14,7 +14,7 @@ async function harness(snapshot?: BrowserSnapshot) {
   vi.spyOn(desktopBridge, 'navigate').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'navigationAction').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'syncGeometry').mockResolvedValue(undefined);
-  const sleepTabs = vi.spyOn(desktopBridge, 'sleepTabs').mockResolvedValue(undefined);
+  const sleepTabs = vi.spyOn(desktopBridge, 'sleepTabs').mockResolvedValue([]);
   const wakeTab = vi.spyOn(desktopBridge, 'wakeTab').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'setBlocking').mockResolvedValue(undefined);
   vi.spyOn(desktopBridge, 'clearBrowsingData').mockResolvedValue(undefined);
@@ -103,6 +103,81 @@ describe('browser store native lifecycle coordination', () => {
 
     test.browserStore.navigate('dino://settings', firstId);
     expect(test.state().tabs[0]).toMatchObject({ url: 'dino://settings', title: 'Settings', loading: false, canGoBack: false });
+    test.dispose();
+  });
+
+  it('keeps a tab awake when the app says it is in use', async () => {
+    const test = await harness();
+    const first = test.state().activeTabId;
+    const call = test.browserStore.newTab(false);
+    const idle = test.browserStore.newTab(false);
+    test.browserStore.activateTab(first);
+    test.sleepTabs.mockResolvedValueOnce([call]);
+    test.browserStore.runSleepCycle(Date.now() + 2_000_000);
+    const lifecycle = (id: string) => test.state().tabs.find((tab) => tab.id === id)?.lifecycle;
+    await vi.waitFor(() => expect(lifecycle(call)).toBe('background'));
+    expect(lifecycle(idle)).toBe('sleeping');
+    test.dispose();
+  });
+
+  it('loads only the tabs on screen when restoring a session', async () => {
+    const { createDefaultSnapshot } = await import('../browser/persistence');
+    const { createTab } = await import('../browser/tabs');
+    const snapshot = createDefaultSnapshot(100);
+    snapshot.tabs = ['tab-a', 'tab-b', 'tab-c', 'tab-d'].map((id) => createTab({ id, url: `https://${id}.example/`, now: 100 }));
+    snapshot.activeTabId = 'tab-b';
+    snapshot.splits = [{ leftId: 'tab-a', rightId: 'tab-b', ratio: 0.5 }];
+    const test = await harness(snapshot);
+    const lazy = Object.fromEntries(test.createTab.mock.calls.map(([id, , , later]) => [id, later === true]));
+    expect(lazy).toEqual({ 'tab-a': false, 'tab-b': false, 'tab-c': true, 'tab-d': true });
+    test.dispose();
+  });
+
+  it('opens links in the background, steps between tabs, and reopens closed ones', async () => {
+    const test = await harness();
+    const first = test.state().activeTabId;
+    test.emit({ type: 'open-tab', url: 'https://one.example/', isPrivate: false, background: true });
+    expect(test.state().activeTabId).toBe(first);
+    test.emit({ type: 'open-tab', url: 'https://secret.example/', isPrivate: true, background: false });
+    const secret = test.state().activeTabId;
+    expect(test.state().tabs).toHaveLength(3);
+
+    test.browserStore.stepTab(1);
+    expect(test.state().activeTabId).toBe(first);
+    test.browserStore.stepTab(-1);
+    expect(test.state().activeTabId).toBe(secret);
+    test.browserStore.selectTab(2);
+    const normal = test.state().activeTabId;
+
+    test.browserStore.closeTab(secret);
+    test.browserStore.closeTab(normal);
+    expect(test.state().closedUrls).toEqual(['https://one.example/']);
+    test.browserStore.reopenTab();
+    expect(test.state().tabs.at(-1)?.url).toBe('https://one.example/');
+    expect(test.state().closedUrls).toEqual([]);
+    test.dispose();
+  });
+
+  it('shows why a page failed, clears it on the next try, and never saves it', async () => {
+    const test = await harness();
+    const { persistableSnapshot } = await import('../browser/persistence');
+    const tabId = test.state().activeTabId;
+    test.emit({ type: 'navigation-failed', tabId, url: 'https://gone.example/', reason: 'Not found.', showPage: true });
+    expect(test.state().tabs[0]).toMatchObject({ error: 'Not found.', displayUrl: 'gone.example', loading: false });
+    expect(JSON.stringify(persistableSnapshot(test.state()))).not.toContain('Not found.');
+    test.emit({ type: 'navigation-started', tabId, url: 'https://gone.example/' });
+    expect(test.state().tabs[0].error).toBeUndefined();
+    test.dispose();
+  });
+
+  it('closes a question that has expired, but not a newer one', async () => {
+    const test = await harness();
+    const request = { id: 'permission-2', tabId: test.state().activeTabId, origin: 'https://meet.example', kind: 'camera and microphone', requestedAt: 1 };
+    test.emit({ type: 'permission-requested', request });
+    test.emit({ type: 'permission-closed', requestId: 'permission-1' });
+    expect(test.state().permissionRequest).toEqual(request);
+    test.emit({ type: 'permission-closed', requestId: 'permission-2' });
+    expect(test.state().permissionRequest).toBeNull();
     test.dispose();
   });
 

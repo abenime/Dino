@@ -3,6 +3,8 @@
   import { DINOS, THEMES } from '../browser/themes';
   import type { BrowserState, DinoId, SearchEngineId, ThemeId } from '../browser/types';
   import { browserStore } from '../stores/browser';
+  import { isLinuxRuntime } from '../bridge/desktop';
+  import DefaultBrowser from './DefaultBrowser.svelte';
   import DinoAvatar from './DinoAvatar.svelte';
 
   export let state: BrowserState;
@@ -32,6 +34,7 @@
 
   <section class="setting-group">
     <div class="section-title"><span>Browsing</span></div>
+    {#if isLinuxRuntime()}<DefaultBrowser />{/if}
     <label class="select-row"><span>Search engine<small>Queries go directly to your provider.</small></span><select value={state.settings.searchEngine} onchange={(event) => browserStore.updateSettings({ searchEngine: event.currentTarget.value as SearchEngineId })}>{#each Object.entries(SEARCH_ENGINES) as [id, name]}<option value={id}>{name}</option>{/each}</select></label>
     <label class="toggle-row"><span>Block known trackers<small>Shared 18-domain hostname policy, no remote request.</small></span><input type="checkbox" checked={state.settings.blockingEnabled} onchange={(event) => browserStore.updateSettings({ blockingEnabled: event.currentTarget.checked })} /></label>
     <label class="toggle-row"><span>Show bookmarks bar<small>Appears once you have saved a page.</small></span><input type="checkbox" checked={state.settings.showFavorites} onchange={(event) => browserStore.updateSettings({ showFavorites: event.currentTarget.checked })} /></label>
@@ -47,9 +50,9 @@
 
   <section class="setting-group danger-zone">
     <div class="section-title"><span>Privacy</span></div>
-    <p>History and browser-shell state stay on this device. Website data belongs to the WebView2 profile.</p>
+    <p>History and browser-shell state stay on this device. So do cookies and other website data.</p>
     <button class="wide danger" onclick={() => browserStore.clearHistory()}>Clear local history</button>
-    <button class="wide danger" onclick={() => { if (window.confirm('Clear cookies, cache, and site storage for the WebView2 profile?')) browserStore.clearBrowserData(); }}>Clear website data</button>
+    <button class="wide danger" onclick={() => { if (window.confirm('Clear cookies, cache, and site storage for all websites?')) browserStore.clearBrowserData(); }}>Clear website data</button>
   </section>
 </div>
 

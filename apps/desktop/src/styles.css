@@ -53,6 +53,10 @@ button.primary:hover { background: var(--focus); }
 button.primary:focus-visible { outline-color: var(--void); outline-offset: -4px; }
 button.secondary { border: 0; background: var(--raised); color: var(--ink); clip-path: var(--notch); }
 button.secondary:hover { background: color-mix(in srgb, var(--ink) 12%, var(--raised)); }
+/* Moves the Linux window. On Windows, Tauri handles the same marked areas. */
+.linux-app [data-tauri-drag-region] { -webkit-app-region: drag; }
+.linux-app [data-tauri-drag-region] button, .linux-app [data-tauri-drag-region] [role='button'], .linux-app [data-tauri-drag-region] [role='group'] { -webkit-app-region: no-drag; }
+
 /* Shared dropdown look. The frame shows through as a stepped outline. */
 .menu-backdrop { position: fixed; z-index: 60; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
 .menu-frame { padding: 2px; background: var(--secondary); clip-path: var(--pill); }

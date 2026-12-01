@@ -2,12 +2,14 @@ package dev.dino.browser.browser
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Message
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -26,7 +28,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import dev.dino.browser.MainActivity
 import java.io.ByteArrayInputStream
 import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
@@ -72,6 +77,15 @@ class BrowserRuntime(
     val protectionBypasses: StateFlow<Set<String>> = _protectionBypasses.asStateFlow()
     private var lastExternalLaunchAt = 0L
     private val rendererCrashWindows = mutableMapOf<Long, Pair<Long, Int>>()
+    private val fullscreen = FullscreenController(activity)
+    /** Addresses that failed to load, so Reload can try them again. */
+    private val failedUrls = mutableMapOf<Long, String>()
+    /** Popup tab, then the tab that opened it. */
+    private val openers = mutableMapOf<Long, Long>()
+
+    init {
+        permissions.onMediaGranted = { tabId -> entries[tabId]?.webView?.keepScreenOn = true }
+    }
 
     val liveWebViewCount: Int get() = entries.size
 
@@ -82,12 +96,7 @@ class BrowserRuntime(
     @SuppressLint("SetJavaScriptEnabled")
     fun obtain(tab: BrowserTab): WebView {
         val entry = entries[tab.id] ?: run {
-            val webView = WebView(activity)
-            val owner = OwnerState(ownerIds.incrementAndGet())
-            val created = Entry(webView, webView.settings.userAgentString.orEmpty(), owner)
-            entries[tab.id] = created
-            owners[tab.id] = owner
-            configure(created, tab)
+            val created = createEntry(tab)
             val initialUrl = when (val decision = NavigationPolicy.evaluate(tab.url)) {
                 is NavigationDecision.Allow -> decision.url
                 is NavigationDecision.Block -> {
@@ -95,18 +104,45 @@ class BrowserRuntime(
                     DinoPages.NEW_TAB
                 }
             }
-            owner.documentGeneration.incrementAndGet()
-            webView.loadUrl(initialUrl)
+            created.owner.documentGeneration.incrementAndGet()
+            created.webView.loadUrl(initialUrl)
             created
         }
         detach(entry.webView)
         applyTabPreferences(entry, tab)
-        entries.forEach { (id, candidate) ->
-            if (foreground.get() && id == tab.id) candidate.webView.onResume() else candidate.webView.onPause()
-        }
+        updateRunningTabs(tab.id)
         trim(tab.id)
         return entry.webView
     }
+
+    private fun createEntry(tab: BrowserTab): Entry {
+        val webView = WebView(activity)
+        // With the default size, WebView tells pages the screen has almost no height, which breaks their layout.
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        webView.layoutParams = ViewGroup.LayoutParams(fill, fill)
+        val owner = OwnerState(ownerIds.incrementAndGet())
+        val created = Entry(webView, browserUserAgent(webView.settings.userAgentString.orEmpty()), owner)
+        entries[tab.id] = created
+        owners[tab.id] = owner
+        configure(created, tab)
+        return created
+    }
+
+    /** Runs the tab on screen, plus any tab on a call. */
+    private fun updateRunningTabs(activeId: Long = viewModel.tabs.value.activeTabId) {
+        entries.forEach { (id, entry) ->
+            if ((foreground.get() && id == activeId) || permissions.usesMedia(id)) entry.webView.onResume() else entry.webView.onPause()
+        }
+    }
+
+    /** Pausing a view in Compose must not interrupt a call in that tab. */
+    fun onViewReleased(webView: WebView) {
+        val tabId = entries.entries.firstOrNull { it.value.webView === webView }?.key
+        if (tabId != null && !permissions.usesMedia(tabId)) webView.onPause()
+    }
+
+    /** Tabs that must stay loaded: calls, and pages waiting for an answer from their popup. */
+    private fun mustKeep(tabId: Long): Boolean = permissions.usesMedia(tabId) || tabId in openers.values
 
     fun load(url: String) {
         when (val decision = NavigationPolicy.evaluate(url)) {
@@ -119,7 +155,18 @@ class BrowserRuntime(
     }
 
     fun goBack() = withActive { entry ->
-        if (entry.webView.canGoBack()) {
+        val history = entry.webView.copyBackForwardList()
+        val current = history.currentIndex
+        val failed = failedUrls[viewModel.tabs.value.activeTabId]
+        if (DinoPages.classify(entry.webView.url.orEmpty()) == DinoPage.OFFLINE && failed != null) {
+            // Skip the page that failed, or Back would only bring the error page up again.
+            val target = (current - 1 downTo 0).firstOrNull { index ->
+                val url = history.getItemAtIndex(index).url
+                DinoPages.classify(url) != DinoPage.OFFLINE && !sameDocumentUrl(url, failed)
+            }
+            beginNavigation(entry)
+            if (target == null) entry.webView.loadUrl(DinoPages.NEW_TAB) else entry.webView.goBackOrForward(target - current)
+        } else if (entry.webView.canGoBack()) {
             beginNavigation(entry)
             entry.webView.goBack()
         }
@@ -132,7 +179,12 @@ class BrowserRuntime(
         }
     }
 
-    fun reload() = withActive { entry -> beginNavigation(entry); entry.webView.reload() }
+    fun reload() = withActive { entry ->
+        val failed = failedUrls[viewModel.tabs.value.activeTabId]
+        beginNavigation(entry)
+        if (failed != null && DinoPages.classify(entry.webView.url.orEmpty()) == DinoPage.OFFLINE) entry.webView.loadUrl(failed)
+        else entry.webView.reload()
+    }
     fun stop() = withActive { entry -> beginNavigation(entry); entry.webView.stopLoading() }
     fun find(query: String) = withActive { it.webView.findAllAsync(query.take(512)) }
     fun findNext(forward: Boolean) = withActive { it.webView.findNext(forward) }
@@ -149,10 +201,9 @@ class BrowserRuntime(
         if (viewModel.tabs.value.activeTabId == tabId) return
         clearFind()
         invalidatePendingOperations()
+        fullscreen.exit()
         viewModel.selectTab(tabId)
-        entries.forEach { (id, entry) ->
-            if (foreground.get() && id == tabId) entry.webView.onResume() else entry.webView.onPause()
-        }
+        updateRunningTabs()
     }
 
     fun closeTab(tabId: Long): Boolean {
@@ -161,9 +212,15 @@ class BrowserRuntime(
             clearFind()
             invalidatePendingOperations()
         }
+        val opener = openers.remove(tabId)
         val closed = viewModel.closeTab(tabId)
-        if (closed) removeEntry(tabId)
-        if (wasActive && foreground.get()) entries[viewModel.tabs.value.activeTabId]?.webView?.onResume()
+        if (closed) {
+            removeEntry(tabId)
+            // Closing a sign-in popup returns to the page that opened it.
+            if (wasActive && opener != null) viewModel.selectTab(opener)
+            openers.values.removeAll { it == tabId }
+        }
+        updateRunningTabs()
         return closed
     }
 
@@ -194,18 +251,18 @@ class BrowserRuntime(
         permissions.onHostPaused()
         fileChooser.onHostPaused()
         downloads.onHostPaused()
-        entries.values.forEach { it.webView.onPause() }
+        updateRunningTabs()
     }
 
     fun onResume() {
         foreground.set(true)
-        entries[viewModel.tabs.value.activeTabId]?.webView?.onResume()
+        updateRunningTabs()
     }
 
     fun onTrimMemory(level: Int) {
         if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return
         val activeId = viewModel.tabs.value.activeTabId
-        entries.keys.filter { it != activeId }.toList().forEach(::removeEntry)
+        entries.keys.filter { it != activeId && !mustKeep(it) }.toList().forEach(::removeEntry)
     }
 
     fun clearBrowsingData(
@@ -230,8 +287,11 @@ class BrowserRuntime(
 
     fun destroyAll(clearPrivateData: Boolean = false) {
         foreground.set(false)
+        fullscreen.exit()
         if (clearPrivateData) clearBrowsingData()
         invalidatePendingOperations()
+        failedUrls.clear()
+        openers.clear()
         val webViews = entries.values.map { it.webView }
         entries.clear()
         owners.clear()
@@ -280,7 +340,8 @@ class BrowserRuntime(
             allowFileAccessFromFileURLs = false
             allowUniversalAccessFromFileURLs = false
             javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            // Needed for sign-in popups. They open as tabs, and only after a tap.
+            setSupportMultipleWindows(true)
             mediaPlaybackRequiresUserGesture = true
             setGeolocationEnabled(true)
             setSupportZoom(true)
@@ -290,6 +351,7 @@ class BrowserRuntime(
             safeBrowsingEnabled = true
         }
         webView.isLongClickable = true
+        keepTypingVisible(webView)
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
         webView.webViewClient = DinoWebViewClient(tab.id, entry.owner.ownerId)
@@ -309,19 +371,33 @@ class BrowserRuntime(
         applyTabPreferences(entry, tab)
     }
 
+    /** Scrolls the text box being used into view after the keyboard makes the page shorter. */
+    private fun keepTypingVisible(webView: WebView) {
+        val scroll = Runnable {
+            val keyboardOpen = ViewCompat.getRootWindowInsets(webView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (keyboardOpen) webView.evaluateJavascript(SCROLL_TO_TYPING, null)
+        }
+        webView.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top < oldBottom - oldTop) {
+                // The keyboard slides in over many steps, so wait for the last one.
+                webView.removeCallbacks(scroll)
+                webView.postDelayed(scroll, KEYBOARD_SETTLE_MS)
+            }
+        }
+    }
+
     private fun applyTabPreferences(entry: Entry, tab: BrowserTab) {
         entry.webView.settings.textZoom = tab.textZoom.coerceIn(50, 200)
         entry.webView.settings.userAgentString = if (tab.desktopMode) {
             entry.mobileUserAgent
                 .replace(Regex("\\([^)]*Android[^)]*\\)"), "(X11; Linux x86_64)")
-                .replace("; wv", "")
                 .replace(" Mobile ", " ")
         } else entry.mobileUserAgent
     }
 
     private fun trim(keepTabId: Long) {
         while (entries.size > maxLiveWebViews) {
-            val victimId = entries.keys.firstOrNull { it != keepTabId } ?: break
+            val victimId = entries.keys.firstOrNull { it != keepTabId && !mustKeep(it) } ?: break
             removeEntry(victimId)
         }
     }
@@ -333,6 +409,8 @@ class BrowserRuntime(
         owners.remove(tabId, entry.owner)
         topLevelHosts.remove(tabId)
         rendererCrashWindows.remove(tabId)
+        failedUrls.remove(tabId)
+        permissions.onPageChanged(tabId)
         destroy(entry.webView)
     }
 
@@ -421,8 +499,16 @@ class BrowserRuntime(
                 addCategory(Intent.CATEGORY_BROWSABLE)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-            if (intent.resolveActivity(activity.packageManager) == null) return false
-            activity.startActivity(intent)
+            if (scheme == "http" || scheme == "https") {
+                // Dino opens web links too, so leave it out of its own list.
+                val others = Intent.createChooser(intent, "Open with").apply {
+                    putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, MainActivity::class.java)))
+                }
+                activity.startActivity(others)
+            } else {
+                if (intent.resolveActivity(activity.packageManager) == null) return false
+                activity.startActivity(intent)
+            }
             lastExternalLaunchAt = now
             true
         } catch (_: ActivityNotFoundException) {
@@ -491,6 +577,9 @@ class BrowserRuntime(
             if (!isOwnerCurrent(tabId, ownerId, view)) return
             val entry = entries[tabId] ?: return
             val documentGeneration = entry.owner.documentGeneration.incrementAndGet()
+            permissions.onPageChanged(tabId)
+            view.keepScreenOn = false
+            if (DinoPages.classify(url) != DinoPage.OFFLINE) failedUrls.remove(tabId)
             if (viewModel.tabs.value.activeTabId == tabId) invalidatePendingOperations()
             canonicalHost(url.toUri().host)?.let { topLevelHosts[tabId] = it }
             viewModel.onPageStarted(tabId, url, documentGeneration)
@@ -507,6 +596,7 @@ class BrowserRuntime(
             if (!DinoPages.isLocal(request.url.toString())) {
                 viewModel.message("Page unavailable. Tap the dino to play while you wait.")
                 entries[tabId]?.let(::beginNavigation)
+                failedUrls[tabId] = request.url.toString()
                 view.loadUrl(DinoPages.OFFLINE)
             }
         }
@@ -514,8 +604,11 @@ class BrowserRuntime(
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
             handler.cancel()
             if (!isOwnerCurrent(tabId, ownerId, view)) return
+            // A bad certificate on an image or script must not replace the whole page.
+            if (!sameDocumentUrl(view.url, error.url)) return
             viewModel.onSecurityWarning(tabId, "Unsafe certificate blocked")
             entries[tabId]?.let(::beginNavigation)
+            failedUrls[tabId] = error.url
             view.loadUrl("${DinoPages.OFFLINE}#certificate-blocked")
         }
 
@@ -558,8 +651,9 @@ class BrowserRuntime(
         ): Boolean {
             val owner = requestOwner(tabId, ownerId, canonicalOrigin(webView.url.orEmpty()))
             if (owner == null) {
+                // Returning false here would make WebView answer a second time.
                 filePathCallback.onReceiveValue(null)
-                return false
+                return true
             }
             return fileChooser.open(owner, fileChooserParams, filePathCallback) { isRequestCurrent(owner) }
         }
@@ -601,7 +695,38 @@ class BrowserRuntime(
             isDialog: Boolean,
             isUserGesture: Boolean,
             resultMsg: Message,
-        ): Boolean = false
+        ): Boolean {
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+            val allowed = isUserGesture && foreground.get() && viewModel.tabs.value.activeTabId == tabId && isOwnerCurrent(tabId, ownerId, view)
+            if (!allowed) {
+                viewModel.message("Popup blocked")
+                return false
+            }
+            val popupId = addTab(DinoPages.NEW_TAB)
+            // At the tab limit no tab is added, so the current tab comes back.
+            if (popupId == tabId) return false
+            openers[popupId] = tabId
+            // WebView loads the popup's address itself, which keeps its link to the page that opened it.
+            transport.webView = createEntry(viewModel.tabs.value.activeTab).webView
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            if (isOwnerCurrent(tabId, ownerId, window) && tabId in openers) closeTab(tabId)
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            if (viewModel.tabs.value.activeTabId == tabId) fullscreen.enter(view, callback) else callback.onCustomViewHidden()
+        }
+
+        override fun onHideCustomView() = fullscreen.exit()
+    }
+
+    private companion object {
+        const val KEYBOARD_SETTLE_MS = 150L
+        const val SCROLL_TO_TYPING = "(function(e){if(e&&(e.isContentEditable||/^(INPUT|TEXTAREA)$/.test(e.tagName))" +
+            "&&e.scrollIntoViewIfNeeded)e.scrollIntoViewIfNeeded(true)})(document.activeElement)"
     }
 
     private fun sameDocumentUrl(first: String?, second: String?): Boolean {

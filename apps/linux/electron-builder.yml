@@ -1,0 +1,90 @@
+appId: com.dino.browser
+productName: Dino
+executableName: dino-browser
+copyright: Dino contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - package.json
+asar: true
+npmRebuild: false
+compression: maximum
+# Dino's interface is in English. Dropping Chromium's other languages makes the download smaller.
+electronLanguages: [en-US]
+electronFuses:
+  # Stops other programs from using Dino as a general way to run code.
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false
+extraResources:
+  - from: ../../LICENSE
+    to: licenses/Dino-LICENSE.txt
+  - from: ../desktop/public/fonts/OFL.txt
+    to: licenses/PixelifySans-OFL.txt
+linux:
+  target: [deb]
+  icon: build/icons
+  category: Network;WebBrowser
+  synopsis: A pixel-art web browser
+  description: A pixel-art web browser with split view, tracker blocking, video calls, and a hidden dinosaur game.
+  maintainer: Dino contributors <noreply@users.noreply.github.com>
+  vendor: Dino
+  executableArgs: []
+  mimeTypes:
+    - x-scheme-handler/http
+    - x-scheme-handler/https
+  desktop:
+    entry:
+      Name: Dino
+      GenericName: Web Browser
+      Comment: Browse the web with pixel-art dinosaurs
+      Keywords: Internet;WWW;Browser;Web;Dino;
+      StartupNotify: "true"
+      StartupWMClass: dino-browser
+deb:
+  artifactName: dino-browser_${version}_${arch}.deb
+  packageName: dino-browser
+  compression: xz
+  packageCategory: web
+  priority: optional
+  # Every library the app loads. Plain names also match Ubuntu 24.04's renamed "t64" packages.
+  depends:
+    - libasound2
+    - libatk-bridge2.0-0
+    - libatk1.0-0
+    - libatspi2.0-0
+    - libc6 (>= 2.25)
+    - libcairo2
+    - libcups2
+    - libdbus-1-3
+    - libdrm2
+    - libexpat1
+    - libgbm1
+    - libglib2.0-0
+    - libgtk-3-0
+    - libnotify4
+    - libnspr4
+    - libnss3
+    - libpango-1.0-0
+    - libsecret-1-0
+    - libudev1
+    - libx11-6
+    - libxcb1
+    - libxcomposite1
+    - libxdamage1
+    - libxext6
+    - libxfixes3
+    - libxkbcommon0
+    - libxrandr2
+    - shared-mime-info
+    - xdg-utils
+  fpm:
+    - --provides=www-browser
+  recommends:
+    - xdg-desktop-portal
+    - pipewire

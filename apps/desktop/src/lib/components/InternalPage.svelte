@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatBytes, formatRelativeTime } from '../browser/format';
   import { INTERNAL_PAGES, type BrowserState, type BrowserTab, type DownloadRecord, type InternalUrl } from '../browser/types';
+  import { isLinuxRuntime } from '../bridge/desktop';
   import { browserStore } from '../stores/browser';
   import Icon from './Icon.svelte';
   import SettingsContent from './SettingsContent.svelte';
@@ -132,6 +133,11 @@
               {#if item.status === 'awaiting-confirmation'}
                 <button class="secondary action" onclick={() => browserStore.decideDownload(item.id, false)}>Cancel</button>
                 <button class="primary action" onclick={() => browserStore.decideDownload(item.id, true)}>Save</button>
+              {:else if isLinuxRuntime() && item.status === 'downloading'}
+                <button class="secondary action" onclick={() => browserStore.cancelDownload(item.id)}>Cancel</button>
+              {:else if isLinuxRuntime() && item.status === 'complete'}
+                <button class="secondary action" onclick={() => browserStore.openDownload(item.id, true)}>Show in folder</button>
+                <button class="primary action" onclick={() => browserStore.openDownload(item.id)}>Open</button>
               {/if}
             </article>
           {/each}

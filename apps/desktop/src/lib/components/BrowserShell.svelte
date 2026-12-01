@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { isLinuxRuntime, linuxBridge } from '../bridge/desktop';
   import { clampSplitRatio, paneLayout } from '../browser/geometry';
   import { findSplit } from '../browser/splits';
   import { LOCAL_NEW_TAB_URL, LOCAL_OFFLINE_URL, isInternalUrl, type BrowserState, type BrowserTab } from '../browser/types';
@@ -10,12 +11,15 @@
   import BrowserPreview from './BrowserPreview.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import DownloadPrompt from './DownloadPrompt.svelte';
+  import FindBar from './FindBar.svelte';
   import Icon from './Icon.svelte';
   import InternalPage from './InternalPage.svelte';
+  import LoginPrompt from './LoginPrompt.svelte';
   import NewTab from './NewTab.svelte';
   import OfflinePage from './OfflinePage.svelte';
   import PermissionPrompt from './PermissionPrompt.svelte';
   import PopupMenu from './PopupMenu.svelte';
+  import ScreenPicker from './ScreenPicker.svelte';
   import SplitPicker from './SplitPicker.svelte';
   import StatusToast from './StatusToast.svelte';
   import TabStrip from './TabStrip.svelte';
@@ -34,6 +38,7 @@
   let playingOn = '';
   let lastTabId = '';
   let popup: Popup | null = null;
+  const linux = isLinuxRuntime();
 
   $: activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0];
   $: split = findSplit(state.splits, state.activeTabId);
@@ -45,7 +50,16 @@
     .map((id) => state.tabs.find((tab) => tab.id === id))
     .filter((tab) => tab !== undefined);
   $: pendingDownload = state.downloads.find((item) => item.status === 'awaiting-confirmation');
-  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest || pendingDownload || popup);
+  // The Downloads page has its own Save and Cancel buttons.
+  $: askingDownload = Boolean(pendingDownload) && !(activeTab && page(activeTab) === 'internal');
+  $: pageMenu = state.pageMenu && {
+    label: 'Page options',
+    x: state.pageMenu.x,
+    y: state.pageMenu.y,
+    entries: state.pageMenu.items.map((item) => ({ label: item.label, divider: item.divider, action: () => browserStore.closePageMenu(item.id) })),
+  };
+  $: overlayOpen = Boolean(state.panel || state.paletteOpen || state.permissionRequest || state.screenRequest
+    || state.loginRequest || pageMenu || askingDownload || popup);
   $: pageKey = `${state.activeTabId}:${activeTab?.url}:${split?.leftId}:${split?.rightId}:${picking}`;
   // Switching tabs, navigating, or replaying the awakening closes free play.
   $: if (playing && (!browserVisible || pageKey !== playingOn)) playing = false;
@@ -54,11 +68,20 @@
     releaseAddressBar();
   }
   // Native pages draw above this UI, so they must be hidden during the game.
-  $: nativeOverlayHidden = !browserVisible || playing || overlayOpen;
-  $: geometryDependency = `${visibleTabs.map((tab) => `${tab.id}=${tab.url}`)}:${ratio}:${paned}:${nativeOverlayHidden}`;
+  // The Linux app can lift menus above live pages instead, so calls and videos keep showing.
+  $: gameCovers = !browserVisible || playing;
+  $: nativeOverlayHidden = gameCovers || (overlayOpen && !linux);
+  $: pagesBehind = linux && overlayOpen && !gameCovers;
+  $: if (linux) showPagesBehind(pagesBehind);
+  $: geometryDependency = `${visibleTabs.map((tab) => `${tab.id}=${tab.url}=${tab.error ?? ''}`)}:${ratio}:${paned}:${nativeOverlayHidden}`;
   $: if (contentArea && state.hydrated) {
     geometryDependency;
     scheduleGeometry();
+  }
+
+  function showPagesBehind(show: boolean): void {
+    document.documentElement.classList.toggle('pages-behind', show);
+    void linuxBridge.setOverlay(show, state.activeTabId).catch(() => undefined);
   }
 
   function toggleGame(): void {
@@ -152,12 +175,44 @@
 
   function page(tab: BrowserTab): 'newtab' | 'offline' | 'internal' | 'remote' {
     if (tab.url === LOCAL_NEW_TAB_URL) return 'newtab';
-    if (tab.url === LOCAL_OFFLINE_URL) return 'offline';
+    if (tab.url === LOCAL_OFFLINE_URL || tab.error) return 'offline';
     if (isInternalUrl(tab.url)) return 'internal';
     return 'remote';
   }
 
+  /** Shortcuts shared by both apps, plus page shortcuts for Linux. Returns true when one was used. */
+  function extraShortcut(event: KeyboardEvent): boolean {
+    const key = event.key.toLowerCase();
+    if (event.metaKey) return false;
+    if (event.ctrlKey && !event.altKey) {
+      if (key === 'tab') browserStore.stepTab(event.shiftKey ? -1 : 1);
+      else if (event.shiftKey && key === 't') browserStore.reopenTab();
+      else if (!event.shiftKey && /^[1-9]$/.test(key)) browserStore.selectTab(Number(key));
+      else if (!linux) return false;
+      else if (key === 'f') browserStore.openFind();
+      else if (key === 'p' && !event.shiftKey) browserStore.pageAction('print');
+      else if (key === 's' && !event.shiftKey) browserStore.pageAction('save-page');
+      else if (key === '+' || key === '=') browserStore.pageAction('zoom-in');
+      else if (key === '-' || key === '_') browserStore.pageAction('zoom-out');
+      else if (key === '0') browserStore.pageAction('zoom-reset');
+      else if (key === 'i' && event.shiftKey) browserStore.pageAction('devtools');
+      else if (key === 'r' && event.shiftKey) browserStore.hardReload();
+      else return false;
+      return true;
+    }
+    if (!linux || event.ctrlKey || event.altKey || event.shiftKey) return false;
+    if (key === 'f5') browserStore.navigationAction('reload');
+    else if (key === 'f11') void linuxBridge.toggleFullscreen();
+    else if (key === 'f12') browserStore.pageAction('devtools');
+    else return false;
+    return true;
+  }
+
   function keyboard(event: KeyboardEvent): void {
+    if (extraShortcut(event)) {
+      event.preventDefault();
+      return;
+    }
     if (canStartGame(event)) {
       event.preventDefault();
       toggleGame();
@@ -166,6 +221,7 @@
     const modifier = event.ctrlKey || event.metaKey;
     if (modifier && event.key.toLowerCase() === 'l') {
       event.preventDefault();
+      void linuxBridge.focusShell();
       window.dispatchEvent(new Event('dino:focus-omnibox'));
     } else if (modifier && event.key.toLowerCase() === 't') {
       event.preventDefault();
@@ -233,6 +289,7 @@
   <TabStrip {state} {playing} onPlay={toggleGame} onTabMenu={openTabMenu} />
   <Toolbar {state} />
   {#if state.settings.showFavorites && state.bookmarks.length > 0}<BookmarksBar bookmarks={state.bookmarks} />{/if}
+  {#if state.find?.tabId === state.activeTabId}<FindBar find={state.find} />{/if}
   <main class="browser-stage">
     <div
       class="content-area"
@@ -279,11 +336,14 @@
       <Runner endless dinoId={state.settings.dinoId} reducedMotion={state.settings.reducedMotion} paused={overlayOpen} onExit={() => { playing = false; }} />
     {/if}
   </main>
-  {#if pendingDownload && page(activeTab) !== 'internal'}<DownloadPrompt download={pendingDownload} />{/if}
+  {#if pendingDownload && askingDownload}<DownloadPrompt download={pendingDownload} />{/if}
   {#if state.panel === 'menu'}<AppMenu {state} {playing} onPlay={toggleGame} />{/if}
   {#if popup}<PopupMenu {popup} onClose={() => { popup = null; }} />{/if}
+  {#if pageMenu}{#key state.pageMenu?.id}<PopupMenu popup={pageMenu} onClose={() => browserStore.closePageMenu()} closeFirst={false} />{/key}{/if}
   <CommandPalette {state} />
   <PermissionPrompt />
+  {#if state.screenRequest}<ScreenPicker request={state.screenRequest} />{/if}
+  {#if state.loginRequest}{#key state.loginRequest.id}<LoginPrompt request={state.loginRequest} />{/key}{/if}
   <StatusToast />
 </div>
 
@@ -294,8 +354,18 @@
   .content-area.paned { padding: 6px; }
   .page-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; overflow: hidden; background: var(--void); }
   /* The frame is thick enough that square native pages stay inside its stepped corners. */
-  .paned .page-pane { padding: 4px; background: var(--raised); clip-path: var(--notch); }
-  .paned .page-pane.focused { background: var(--accent); }
+  .paned .page-pane { --frame: var(--raised); padding: 4px; clip-path: var(--notch); background:
+    linear-gradient(var(--frame) 0 0) top / 100% 4px no-repeat,
+    linear-gradient(var(--frame) 0 0) bottom / 100% 4px no-repeat,
+    linear-gradient(var(--frame) 0 0) left / 4px 100% no-repeat,
+    linear-gradient(var(--frame) 0 0) right / 4px 100% no-repeat,
+    var(--pane-fill, var(--void)); }
+  .paned .page-pane.focused { --frame: var(--accent); }
+  /* While a menu is above live pages on Linux, everything in front of them must be see-through. */
+  :global(html.pages-behind), :global(html.pages-behind body), :global(html.pages-behind .app-theme),
+  :global(html.pages-behind) .browser-shell, :global(html.pages-behind) .content-area,
+  :global(html.pages-behind) .content-area:not(.paned) .page-pane { background: transparent; }
+  :global(html.pages-behind) .paned .page-pane { --pane-fill: transparent; }
   .page-content { min-width: 0; min-height: 0; overflow: hidden; }
   footer { height: 28px; display: flex; justify-content: flex-end; background: var(--void); }
   .pane-menu { max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; background: var(--raised); color: var(--ink); font-size: 13px; clip-path: polygon(0 100%, 0 8px, 2px 8px, 2px 4px, 4px 4px, 4px 2px, 8px 2px, 8px 0, 100% 0, 100% 100%); }

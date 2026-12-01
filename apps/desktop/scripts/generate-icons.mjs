@@ -96,4 +96,8 @@ icoHeader.writeUInt16LE(32, 12);
 icoHeader.writeUInt32LE(icon256.length, 14);
 icoHeader.writeUInt32LE(22, 18);
 writeFileSync(join(root, 'icon.ico'), Buffer.concat([icoHeader, icon256]));
-console.log(`Generated Dino icons in ${root}`);
+// Linux launchers pick the closest size from this folder.
+const linuxIcons = join(root, '../../../linux/build/icons');
+mkdirSync(linuxIcons, { recursive: true });
+for (const size of [32, 64, 128, 256, 512]) writeFileSync(join(linuxIcons, `${size}x${size}.png`), png(size));
+console.log(`Generated Dino icons in ${root} and ${linuxIcons}`);

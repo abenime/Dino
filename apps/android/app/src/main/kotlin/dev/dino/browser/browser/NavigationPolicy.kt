@@ -11,6 +11,9 @@ sealed interface NavigationDecision {
     data class Block(val reason: String) : NavigationDecision
 }
 
+/** Removes the WebView marker, which makes some sites refuse sign-in and calls. */
+fun browserUserAgent(value: String): String = value.replace("; wv", "").replace(Regex(" Version/[0-9.]+"), "")
+
 /** Pure navigation policy used before any URL reaches WebView. */
 object NavigationPolicy {
     fun evaluate(rawUrl: String): NavigationDecision {

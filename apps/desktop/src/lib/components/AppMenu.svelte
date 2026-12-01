@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { isTauriRuntime } from '../bridge/desktop';
+  import { isLinuxRuntime, isNativeRuntime } from '../bridge/desktop';
   import { findSplit } from '../browser/splits';
   import type { BrowserState } from '../browser/types';
   import { browserStore } from '../stores/browser';
@@ -32,6 +32,7 @@
   $: entries = [
     { label: 'New tab', shortcut: 'Ctrl+T', action: () => { browserStore.newTab(); } },
     { label: 'New private tab', shortcut: 'Ctrl+Shift+N', action: () => { browserStore.newTab(true); } },
+    { label: 'Reopen closed tab', shortcut: 'Ctrl+Shift+T', disabled: !state.closedUrls.length, action: () => browserStore.reopenTab() },
     {
       label: 'History', divider: true, children: [
         { label: 'Show all history', shortcut: 'Ctrl+H', action: () => browserStore.openPage('dino://history') },
@@ -49,6 +50,17 @@
     { label: 'Downloads', shortcut: 'Ctrl+J', action: () => browserStore.openPage('dino://downloads') },
     { label: findSplit(state.splits, state.activeTabId) ? 'Separate split view' : 'Split view', shortcut: 'Ctrl+\\', divider: true, action: () => browserStore.toggleSplit() },
     { label: playing ? 'Close dino game' : 'Play dino game', action: onPlay },
+    ...(isLinuxRuntime() ? [{
+      label: 'Page', divider: true, children: [
+        { label: 'Find in page', shortcut: 'Ctrl+F', disabled: !isWebsite, action: () => browserStore.openFind() },
+        { label: 'Print', shortcut: 'Ctrl+P', disabled: !isWebsite, action: () => browserStore.pageAction('print') },
+        { label: 'Save page as', shortcut: 'Ctrl+S', disabled: !isWebsite, action: () => browserStore.pageAction('save-page') },
+        { label: 'Zoom in', shortcut: 'Ctrl++', divider: true, disabled: !isWebsite, action: () => browserStore.pageAction('zoom-in') },
+        { label: 'Zoom out', shortcut: 'Ctrl+-', disabled: !isWebsite, action: () => browserStore.pageAction('zoom-out') },
+        { label: 'Reset zoom', shortcut: 'Ctrl+0', disabled: !isWebsite, action: () => browserStore.pageAction('zoom-reset') },
+        { label: 'Developer tools', shortcut: 'F12', divider: true, disabled: !isWebsite, action: () => browserStore.pageAction('devtools') },
+      ],
+    }] : []),
     { label: 'Settings', divider: true, action: () => browserStore.openPage('dino://settings') },
     {
       label: 'More tools', children: [
@@ -57,7 +69,7 @@
         { label: 'Replay awakening', action: () => browserStore.replayAwakening() },
       ],
     },
-    ...(isTauriRuntime() ? [{ label: 'Quit', shortcut: 'Ctrl+Q', divider: true, action: () => { void closeWindow(); } }] : []),
+    ...(isNativeRuntime() ? [{ label: 'Quit', shortcut: 'Ctrl+Q', divider: true, action: () => { void closeWindow(); } }] : []),
   ] as MenuEntry[];
   $: children = entries[openIndex]?.children ?? [];
 
@@ -147,6 +159,7 @@
         <button
           role="menuitem"
           class:open={index === openIndex}
+          disabled={entry.disabled}
           aria-haspopup={entry.children ? 'menu' : undefined}
           aria-expanded={entry.children ? index === openIndex : undefined}
           onmouseenter={(event) => { if (entry.children) void openChildren(index, event.currentTarget, false); else openIndex = -1; }}

@@ -1,0 +1,38 @@
+{
+  "name": "dino-browser",
+  "productName": "Dino",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A pixel-art web browser.",
+  "homepage": "https://github.com/abenime/Dino",
+  "author": "Dino contributors <noreply@users.noreply.github.com>",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/main.cjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.8.2",
+    "vitest": "5.1.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:app": "node scripts/build.mjs --skip-ui",
+    "check": "tsc",
+    "test": "vitest run",
+    "test:app": "npm run build:app && electron --ozone-platform=headless e2e/main.cjs",
+    "start": "npm run build && electron .",
+    "validate": "npm run check && npm run test && npm run build && npm run test:app",
+    "package": "npm run build && npm run package:deb",
+    "postinstall": "node node_modules/electron/install.js",
+    "package:deb": "node scripts/package.mjs"
+  },
+  "allowScripts": {
+    "esbuild": true
+  }
+}

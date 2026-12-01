@@ -3,6 +3,7 @@ package dev.dino.browser.ui.theme
 import android.app.Activity
 import android.content.res.AssetManager
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -132,8 +133,13 @@ fun DinoTheme(theme: ThemeDefinition, content: @Composable () -> Unit) {
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalDinoStyle provides style) {
-        MaterialTheme(colorScheme = scheme, typography = typography, shapes = DinoShapes, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography, shapes = DinoShapes) {
+        // Without this, text outside a Surface is black on the dark background.
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalDinoStyle provides style,
+            LocalContentColor provides scheme.onBackground,
+            content = content,
+        )
     }
 }
 

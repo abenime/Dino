@@ -35,6 +35,7 @@ import dev.dino.browser.browser.NavigationDecision
 import dev.dino.browser.browser.NavigationPolicy
 import dev.dino.browser.browser.OnboardingPersistenceStatus
 import dev.dino.browser.browser.SitePermissionController
+import dev.dino.browser.browser.TabSessionStore
 import dev.dino.browser.contracts.SharedContractSnapshot
 import dev.dino.browser.onboarding.AwakeningState
 import dev.dino.browser.onboarding.OnboardingScreen
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
         BrowserViewModel.Factory(applicationContainer.browsing, applicationContainer.settings, privateMode = false)
     }
 
+    private val tabSession by lazy { TabSessionStore(applicationContext) }
     private lateinit var permissions: SitePermissionController
     private lateinit var fileChooser: FileChooserController
     private lateinit var downloads: DownloadController
@@ -59,8 +61,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val contracts = dinoApplication.sharedContracts
+        browserViewModel.restoreSession(tabSession.load())
         permissions = SitePermissionController(this, browserViewModel::message)
-        fileChooser = FileChooserController(this)
+        fileChooser = FileChooserController(this, browserViewModel::message)
         downloads = DownloadController(this, browserViewModel::message)
         runtime = BrowserRuntime(
             activity = this,
@@ -70,6 +73,8 @@ class MainActivity : ComponentActivity() {
             downloads = downloads,
             trackerMatcherProvider = contracts::currentTrackerMatcher,
         )
+        // Only on a real launch. A rebuilt screen would open the same link again.
+        if (savedInstanceState == null) openLink(intent)
 
         setContent {
             val settings by coordinator.settings.collectAsStateWithLifecycle()
@@ -105,6 +110,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openLink(intent)
+    }
+
+    /** Opens a link from another app in a new tab. The address is checked like any other. */
+    private fun openLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val url = intent.dataString ?: return
+        when (val decision = NavigationPolicy.evaluate(url)) {
+            is NavigationDecision.Allow -> if (!DinoPages.isLocal(url)) runtime.addTab(decision.url)
+            is NavigationDecision.Block -> browserViewModel.message(decision.reason)
+        }
+    }
+
+    override fun onStop() {
+        tabSession.save(browserViewModel.tabs.value)
+        super.onStop()
     }
 
     override fun onResume() {

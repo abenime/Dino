@@ -2,6 +2,7 @@ package dev.dino.browser.browser
 
 import android.app.DownloadManager
 import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -10,10 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -296,7 +299,8 @@ fun BrowserScreen(
         },
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().padding(padding).onPreviewKeyEvent { event ->
+            // Keeps text boxes above the keyboard, without counting the bottom bar twice.
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().onPreviewKeyEvent { event ->
                 // Only sees keys while the page area has focus, so typing in the toolbar is unaffected.
                 val start = !playing && DinoPages.classify(page.url) == DinoPage.NEW_TAB &&
                     event.type == KeyEventType.KeyDown && event.key == Key.Spacebar
@@ -309,7 +313,7 @@ fun BrowserScreen(
                 AndroidView(
                     factory = { runtime.obtain(active) },
                     update = { runtime.applyTabPreferences(active) },
-                    onRelease = { it.onPause() },
+                    onRelease = runtime::onViewReleased,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -754,6 +758,7 @@ private fun SettingsPanel(
     onClear: () -> Unit,
     onReplay: () -> Unit,
 ) {
+    val context = LocalContext.current
     var homepage by remember(settings.homepage) { mutableStateOf(settings.homepage) }
     PanelHeader("Settings", PixelIcons.Settings)
     LazyColumn(Modifier.fillMaxHeight(.78f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -811,6 +816,14 @@ private fun SettingsPanel(
             Button(shape = PixelShape.Small, onClick = { onHomepage(homepage) }, enabled = !privateMode, modifier = Modifier.padding(top = 6.dp)) { Text("Save homepage") }
         }
         item {
+            FilledTonalButton(
+                onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                },
+                enabled = !privateMode,
+                modifier = Modifier.fillMaxWidth(),
+                shape = PixelShape.Small,
+            ) { Text("Set as default browser") }
             FilledTonalButton(onClick = onReplay, enabled = !privateMode, modifier = Modifier.fillMaxWidth(), shape = PixelShape.Small) { Text("Replay awakening") }
             Button(shape = PixelShape.Small, onClick = onClear, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Clear browsing data") }
             Text(

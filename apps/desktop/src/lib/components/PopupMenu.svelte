@@ -4,13 +4,15 @@
 
   export let popup: Popup;
   export let onClose: () => void;
+  /** Page menus close themselves, because closing first would forget which menu was used. */
+  export let closeFirst = true;
 
   let menu: HTMLDivElement;
   let left = popup.x;
   let top = popup.y;
 
   function choose(entry: PopupEntry): void {
-    onClose();
+    if (closeFirst) onClose();
     entry.action();
   }
 

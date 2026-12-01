@@ -10,8 +10,8 @@
 <section class="offline">
   <DinoAvatar {dinoId} size={192} />
   <h1>This page can't be reached</h1>
-  <p>Dino couldn't load {tab.displayUrl || 'this page'}. Check your connection and try again, or press Space to play.</p>
-  <span class="code">PAGE_UNREACHABLE</span>
+  <p>{tab.error ? `${tab.error} Try again, or press Space to play.` : `Dino couldn't load ${tab.displayUrl || 'this page'}. Check your connection and try again, or press Space to play.`}</p>
+  <span class="code">{tab.error ? tab.displayUrl : 'PAGE_UNREACHABLE'}</span>
   <button class="primary" onclick={onRetry}>Reload</button>
 </section>
 

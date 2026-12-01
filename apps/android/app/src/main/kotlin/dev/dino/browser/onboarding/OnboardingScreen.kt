@@ -5,8 +5,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,8 +44,10 @@ fun OnboardingScreen(
     val haptics = LocalHapticFeedback.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         DinoRunnerScreen(
+            // Keeps the game clear of the status bar, camera cutout, and navigation bar.
+            modifier = Modifier.safeDrawingPadding(),
             onFirstFrame = onFirstGameFrame,
             onUnlocked = { onThresholdReached(useReducedMotion) },
             reducedMotion = useReducedMotion,

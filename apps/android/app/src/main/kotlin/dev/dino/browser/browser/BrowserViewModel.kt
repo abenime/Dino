@@ -109,6 +109,18 @@ class BrowserViewModel(
     val bookmarks: StateFlow<List<BookmarkEntity>> = (browsingRepository?.bookmarks ?: flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private var sessionRestored = false
+
+    /** Runs once, before any page loads. Later calls, such as after the screen is rebuilt, do nothing. */
+    fun restoreSession(saved: TabState?) {
+        if (sessionRestored || privateMode) return
+        sessionRestored = true
+        if (saved == null) return
+        _tabs.value = saved
+        saved.tabs.forEach { blockedRequestCounts.start(it.id, 0L) }
+        _page.value = PageState(url = saved.activeTab.url, title = saved.activeTab.title)
+    }
+
     fun addTab(url: String = DinoPages.NEW_TAB): Long {
         val destination = when (val decision = NavigationPolicy.evaluate(url)) {
             is NavigationDecision.Allow -> decision.url

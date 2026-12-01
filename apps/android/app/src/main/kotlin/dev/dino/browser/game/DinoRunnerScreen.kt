@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -78,6 +79,11 @@ class RunnerViewModel(initial: RunnerState = RunnerState()) : ViewModel() {
     fun tick(seconds: Float) { _state.value = RunnerGame.tick(_state.value, seconds) }
     fun jump() { _state.value = RunnerGame.jump(_state.value) }
     fun skip() { _state.value = RunnerGame.skip(_state.value) }
+
+    /** Lets the first game be played again after it has been won. */
+    fun resetIfUnlocked() {
+        if (_state.value.phase == RunnerPhase.UNLOCKED) _state.value = RunnerState()
+    }
 }
 
 @Composable
@@ -101,6 +107,10 @@ fun DinoRunnerScreen(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(runnerViewModel) {
+        onDispose { runnerViewModel.resetIfUnlocked() }
     }
 
     LaunchedEffect(Unit) {
@@ -144,7 +154,8 @@ fun DinoRunnerScreen(
             state = state,
             catchSeconds = catchSeconds.value,
             onJump = runnerViewModel::jump,
-            modifier = Modifier.fillMaxWidth().height(260.dp),
+            // Shrinks on short screens, so the buttons below always fit.
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp).fillMaxHeight(),
         )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

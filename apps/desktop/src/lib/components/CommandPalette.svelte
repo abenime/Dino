@@ -19,7 +19,7 @@
     { id: 'history', label: 'History', detail: `${state.history.length} local visits`, shortcut: 'Ctrl H', keywords: ['history', 'visits'], action: () => browserStore.openPage('dino://history') },
     { id: 'downloads', label: 'Downloads', detail: 'Review download activity', shortcut: 'Ctrl J', keywords: ['downloads', 'files'], action: () => browserStore.openPage('dino://downloads') },
     { id: 'settings', label: 'Settings', detail: 'Theme, privacy, and sleeping tabs', keywords: ['preferences', 'theme'], action: () => browserStore.openPage('dino://settings') },
-    { id: 'sleep', label: 'Sleep idle tabs now', detail: 'Release background WebView2 surfaces', keywords: ['memory', 'performance'], action: () => browserStore.runSleepCycle(Number.MAX_SAFE_INTEGER) },
+    { id: 'sleep', label: 'Sleep idle tabs now', detail: 'Free up memory used by background tabs', keywords: ['memory', 'performance'], action: () => browserStore.runSleepCycle(Number.MAX_SAFE_INTEGER) },
     { id: 'awakening', label: 'Replay the awakening', detail: 'Run the first-launch trial again', keywords: ['game', 'dino'], action: () => browserStore.replayAwakening() },
   ] satisfies BrowserCommand[];
   $: results = rankCommands(commands, query);

@@ -6,6 +6,14 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Android refuses to install an unsigned APK. Release builds use the private key below when it is set up,
+// and this computer's debug key otherwise. Updates only install over a build signed with the same key.
+val releaseKeystore = providers.environmentVariable("DINO_KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
+
+fun requiredSigningValue(name: String): String =
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+        ?: error("$name must be set when DINO_KEYSTORE_FILE is set")
+
 val repositoryRoot = rootProject.layout.projectDirectory.dir("../..")
 val sharedRoot = repositoryRoot.dir("shared")
 val sharedGenerator = rootProject.layout.projectDirectory.file("gradle/generate-shared-contracts.mjs")
@@ -58,10 +66,22 @@ android {
         applicationId = "dev.dino.browser"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
+        // Each shared build needs a higher number, or phones refuse to update. GitHub sets it automatically.
+        versionCode = providers.environmentVariable("DINO_VERSION_CODE").orNull?.toInt() ?: 2
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = requiredSigningValue("DINO_KEYSTORE_PASSWORD")
+                keyAlias = requiredSigningValue("DINO_KEY_ALIAS")
+                keyPassword = requiredSigningValue("DINO_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -72,6 +92,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

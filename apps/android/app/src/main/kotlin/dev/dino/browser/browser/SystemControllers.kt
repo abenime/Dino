@@ -40,7 +40,7 @@ class SitePermissionController(
         val operationId: Long
         val owner: RequestOwnerToken
         val origin: String
-        val createdAt: Long
+        var createdAt: Long
         val isCurrent: () -> Boolean
 
         data class Media(
@@ -48,7 +48,7 @@ class SitePermissionController(
             override val owner: RequestOwnerToken,
             val request: PermissionRequest,
             override val origin: String,
-            override val createdAt: Long,
+            override var createdAt: Long,
             override val isCurrent: () -> Boolean,
         ) : Pending
 
@@ -58,7 +58,7 @@ class SitePermissionController(
             override val origin: String,
             val rawOrigin: String,
             val callback: GeolocationPermissions.Callback,
-            override val createdAt: Long,
+            override var createdAt: Long,
             override val isCurrent: () -> Boolean,
         ) : Pending
     }
@@ -66,9 +66,17 @@ class SitePermissionController(
     private val operationIds = AtomicLong(0)
     private var prompted: Pending? = null
     private var runtimePermissionInFlight: Pending? = null
-    private val recentOrigins = LinkedHashMap<String, Long>(64, 0.75f, true)
+    /** Questions waiting for their turn. Call sites often ask for the camera and microphone separately. */
+    private val waiting = ArrayDeque<Pending>()
+    /** Camera and microphone access already allowed, by tab. Kept until the page changes. */
+    private val mediaGrants = mutableMapOf<Long, MutableSet<String>>()
+    /** Questions already answered "no", by tab. Kept until the page changes, so sites cannot nag. */
+    private val denials = mutableMapOf<Long, MutableSet<String>>()
     private val _prompt = MutableStateFlow<SitePermissionPrompt?>(null)
     val prompt: StateFlow<SitePermissionPrompt?> = _prompt.asStateFlow()
+
+    /** Called after a tab is allowed to use the camera or microphone. */
+    var onMediaGranted: (Long) -> Unit = {}
 
     private val permissionLauncher = activity.registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -81,13 +89,14 @@ class SitePermissionController(
     ) {
         activity.runOnUiThread {
             val origin = canonicalOrigin(request.origin.toString())
-            val known = request.resources.filter {
-                it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE
-            }
-            if (origin == null || owner.origin != origin || known.isEmpty() || known.size != request.resources.size ||
-                !isCurrent() || !acceptRequest(origin) || prompted != null || runtimePermissionInFlight != null
-            ) {
+            val known = request.resources.filter { it in MEDIA_RESOURCES }
+            if (origin == null || owner.origin != origin || !isCurrent()) {
                 request.deny()
+                return@runOnUiThread
+            }
+            // Protected video, such as paid streaming. It shares no camera, microphone, or location.
+            if (request.resources.all { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }) {
+                request.grant(request.resources)
                 return@runOnUiThread
             }
             val operation = Pending.Media(
@@ -98,14 +107,11 @@ class SitePermissionController(
                 createdAt = SystemClock.elapsedRealtime(),
                 isCurrent = isCurrent,
             )
-            prompted = operation
-            _prompt.value = SitePermissionPrompt(
-                operationId = operation.operationId,
-                origin = origin.take(256),
-                capabilities = known.distinct().map {
-                    if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) "camera" else "microphone"
-                },
-            )
+            when {
+                known.isEmpty() || known.size != request.resources.size -> request.deny()
+                mediaGrants[owner.tabId]?.containsAll(known) == true && hasRequiredPermissions(operation) -> grant(operation)
+                else -> enqueue(operation)
+            }
         }
     }
 
@@ -117,27 +123,74 @@ class SitePermissionController(
     ) {
         activity.runOnUiThread {
             val origin = canonicalOrigin(rawOrigin)
-            if (origin == null || owner.origin != origin || !isCurrent() || !acceptRequest(origin) ||
-                prompted != null || runtimePermissionInFlight != null
-            ) {
+            if (origin == null || owner.origin != origin || !isCurrent()) {
                 callback.invoke(rawOrigin, false, false)
                 return@runOnUiThread
             }
-            val operation = Pending.Location(
-                operationId = operationIds.incrementAndGet(),
-                owner = owner,
-                origin = origin,
-                rawOrigin = rawOrigin,
-                callback = callback,
-                createdAt = SystemClock.elapsedRealtime(),
-                isCurrent = isCurrent,
+            enqueue(
+                Pending.Location(
+                    operationId = operationIds.incrementAndGet(),
+                    owner = owner,
+                    origin = origin,
+                    rawOrigin = rawOrigin,
+                    callback = callback,
+                    createdAt = SystemClock.elapsedRealtime(),
+                    isCurrent = isCurrent,
+                ),
             )
-            prompted = operation
-            _prompt.value = SitePermissionPrompt(operation.operationId, origin.take(256), listOf("location"))
         }
     }
 
+    /** True while a tab may be on a call, so it must keep running. */
+    fun usesMedia(tabId: Long): Boolean = !mediaGrants[tabId].isNullOrEmpty()
+
+    /** Forgets earlier answers when a tab closes or opens a different page. */
+    fun onPageChanged(tabId: Long) {
+        mediaGrants.remove(tabId)
+        denials.remove(tabId)
+    }
+
+    private fun enqueue(operation: Pending) {
+        if (waiting.size >= MAX_WAITING || denials[operation.owner.tabId]?.contains(describe(operation)) == true) {
+            deny(operation)
+            return
+        }
+        waiting.addLast(operation)
+        showNext()
+    }
+
+    private fun showNext() {
+        if (prompted != null || runtimePermissionInFlight != null) return
+        while (true) {
+            val next = waiting.removeFirstOrNull() ?: return
+            val alreadyDenied = denials[next.owner.tabId]?.contains(describe(next)) == true
+            if (alreadyDenied || !next.isCurrent()) {
+                deny(next)
+                continue
+            }
+            // The time limit starts when the question appears, not while it waits.
+            next.createdAt = SystemClock.elapsedRealtime()
+            prompted = next
+            _prompt.value = SitePermissionPrompt(next.operationId, next.origin.take(256), capabilities(next))
+            return
+        }
+    }
+
+    private fun capabilities(request: Pending): List<String> = when (request) {
+        is Pending.Location -> listOf("location")
+        is Pending.Media -> request.request.resources.distinct().sorted().map {
+            if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) "camera" else "microphone"
+        }
+    }
+
+    private fun describe(request: Pending): String = "${request.origin} ${capabilities(request)}"
+
+    private fun rememberDenial(request: Pending) {
+        denials.getOrPut(request.owner.tabId) { mutableSetOf() }.add(describe(request))
+    }
+
     fun cancelMedia(request: PermissionRequest) {
+        waiting.removeAll { it is Pending.Media && it.request === request }
         val pending = prompted
         if (pending is Pending.Media && pending.request === request) {
             prompted = null
@@ -149,15 +202,18 @@ class SitePermissionController(
             runtimePermissionInFlight = null
             deny(inFlight)
         }
+        showNext()
     }
 
     fun cancelLocation(owner: RequestOwnerToken) {
+        waiting.removeAll { it is Pending.Location && RequestPolicy.sameDocument(it.owner, owner) }
         val pending = prompted
         if (pending is Pending.Location && RequestPolicy.sameDocument(pending.owner, owner)) {
             prompted = null
             _prompt.value = null
             deny(pending)
         }
+        showNext()
     }
 
     fun respond(operationId: Long, allow: Boolean) {
@@ -165,12 +221,15 @@ class SitePermissionController(
         prompted = null
         _prompt.value = null
         if (!allow || !isValid(request)) {
+            if (!allow) rememberDenial(request)
             deny(request)
             if (allow) notify("Stale website permission request denied")
+            showNext()
             return
         }
         if (hasRequiredPermissions(request)) {
             grant(request)
+            showNext()
             return
         }
         runtimePermissionInFlight = request
@@ -180,16 +239,19 @@ class SitePermissionController(
             runtimePermissionInFlight = null
             deny(request)
             notify("Website permission could not be requested")
+            showNext()
         }
     }
 
     fun onHostPaused() {
+        denyWaiting()
         prompted?.let(::deny)
         prompted = null
         _prompt.value = null
     }
 
     fun invalidate() {
+        denyWaiting()
         prompted?.let(::deny)
         runtimePermissionInFlight?.let(::deny)
         prompted = null
@@ -197,24 +259,21 @@ class SitePermissionController(
         _prompt.value = null
     }
 
-    fun destroy() = invalidate()
+    fun destroy() {
+        invalidate()
+        mediaGrants.clear()
+        denials.clear()
+    }
 
-    private fun acceptRequest(origin: String): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        val previous = recentOrigins[origin]
-        recentOrigins[origin] = now
-        while (recentOrigins.size > 64) recentOrigins.remove(recentOrigins.keys.first())
-        if (RequestPolicy.isRateLimited(previous, now)) {
-            notify("Repeated website permission request denied")
-            return false
-        }
-        return true
+    private fun denyWaiting() {
+        while (true) deny(waiting.removeFirstOrNull() ?: return)
     }
 
     private fun finishAfterRuntimePermission(result: Map<String, Boolean>) {
         val request = runtimePermissionInFlight ?: return
         runtimePermissionInFlight = null
-        val valid = isValid(request)
+        // Android's own dialog can take a while, so only check that the page is still open.
+        val valid = request.isCurrent()
         val allGranted = valid && when (request) {
             is Pending.Location -> androidPermissions(request).any { permission ->
                 result[permission] == true || ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
@@ -223,8 +282,14 @@ class SitePermissionController(
                 result[permission] == true || ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
             }
         }
-        if (allGranted) grant(request) else deny(request)
-        if (!valid) notify("Stale website permission request denied")
+        if (allGranted) {
+            grant(request)
+        } else {
+            if (valid) rememberDenial(request)
+            deny(request)
+            notify(if (valid) "Allow this for Dino in Android's settings to use it here" else "Stale website permission request denied")
+        }
+        showNext()
     }
 
     private fun isValid(request: Pending): Boolean = RequestPolicy.isFresh(
@@ -256,7 +321,11 @@ class SitePermissionController(
     private fun grant(request: Pending) {
         when (request) {
             is Pending.Location -> request.callback.invoke(request.rawOrigin, true, false)
-            is Pending.Media -> request.request.grant(request.request.resources)
+            is Pending.Media -> {
+                mediaGrants.getOrPut(request.owner.tabId) { mutableSetOf() }.addAll(request.request.resources)
+                request.request.grant(request.request.resources)
+                onMediaGranted(request.owner.tabId)
+            }
         }
     }
 
@@ -266,9 +335,17 @@ class SitePermissionController(
             is Pending.Media -> request.request.deny()
         }
     }
+
+    private companion object {
+        const val MAX_WAITING = 4
+        val MEDIA_RESOURCES = setOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE, PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+    }
 }
 
-class FileChooserController(private val activity: ComponentActivity) {
+class FileChooserController(
+    private val activity: ComponentActivity,
+    private val notify: (String) -> Unit,
+) {
     private data class Pending(
         val operationId: Long,
         val owner: RequestOwnerToken,
@@ -299,9 +376,10 @@ class FileChooserController(private val activity: ComponentActivity) {
         result: ValueCallback<Array<Uri>>,
         requestIsCurrent: () -> Boolean,
     ): Boolean {
+        // Always return true after answering. Returning false makes WebView answer a second time.
         if (!requestIsCurrent() || pending != null) {
             result.onReceiveValue(null)
-            return false
+            return true
         }
         val operation = Pending(operationIds.incrementAndGet(), owner, result, requestIsCurrent)
         pending = operation
@@ -311,11 +389,12 @@ class FileChooserController(private val activity: ComponentActivity) {
         } catch (_: ActivityNotFoundException) {
             pending = null
             operation.callback.onReceiveValue(null)
-            false
+            notify("No app is available to choose files")
+            true
         } catch (_: SecurityException) {
             pending = null
             operation.callback.onReceiveValue(null)
-            false
+            true
         }
     }
 

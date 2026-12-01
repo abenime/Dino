@@ -51,7 +51,7 @@ Debug universal APK:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Release creates an unsigned, optimized universal APK unless signing configuration is supplied externally:
+Release creates a small, signed APK at `app/build/outputs/apk/release/app-release.apk`. See [Signing](#signing):
 
 ```bash
 GRADLE_USER_HOME="$PWD/.gradle-user-home" ./gradlew --no-daemon lintRelease assembleRelease
@@ -64,3 +64,28 @@ Local JUnit suites execute every shared omnibox, tracker, and awakening golden v
 ## Validation still requiring a device
 
 System WebView rendering, site-permission dialogs, file chooser results, DownloadManager destinations on Android 9, process/profile isolation after forced process death, renderer recovery, network-loss handling, accessibility/TalkBack, and release performance require emulator or physical-device checks. Final lifecycle and performance validation should include a low-memory Android 9 device and declared release-test hardware.
+
+## Signing
+
+Android refuses to install an unsigned APK. `./gradlew assembleRelease` now always creates a signed file at `app/build/outputs/apk/release/app-release.apk`:
+
+- **With your private key**, when the `DINO_KEYSTORE_*` and `DINO_KEY_*` variables are set. Use this for every APK you share.
+- **With this computer's debug key** otherwise. It installs fine for testing, but each computer has a different debug key.
+
+An update only installs over an app signed with the **same key**. If Android says **App not installed** or mentions a conflict, uninstall the old Dino first. This deletes its data.
+
+To set up your private key:
+
+1. Run `bash scripts/create-release-key.sh`. It saves the key in `~/.dino-release-key`.
+2. **Back up that folder somewhere private, and never add it to Git.** Without it, people would have to uninstall Dino to get a newer version.
+3. On GitHub, open **Settings > Secrets and variables > Actions**. Add a repository secret for each `.txt` file, named after the file without `.txt`.
+
+Each shared build also needs a higher `DINO_VERSION_CODE`. GitHub sets it automatically.
+
+## Test on an emulator
+
+With one emulator running, this installs the APK and uses it like a person would. **It removes any copy of Dino already on that emulator, along with its data.**
+
+```bash
+bash scripts/smoke-test.sh app/build/outputs/apk/release/app-release.apk
+```

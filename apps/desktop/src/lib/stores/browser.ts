@@ -1,8 +1,8 @@
 import { arrangeSplitTabs, clampRatio, findSplit, splitCandidates, splitPartnerId, visibleTabIds } from '../browser/splits';
 import { get, writable } from 'svelte/store';
-import { desktopBridge, isTauriRuntime } from '../bridge/desktop';
+import { desktopBridge, isNativeRuntime, linuxBridge } from '../bridge/desktop';
 import { DEFAULT_TRACKER_ENTRIES } from '../browser/blocking';
-import { resolveOmniboxInput } from '../browser/omnibox';
+import { formatDisplayUrl, resolveOmniboxInput } from '../browser/omnibox';
 import { createDefaultSnapshot, LEGACY_STORAGE_KEYS, persistableSnapshot, sanitizeSnapshot, STORAGE_KEY } from '../browser/persistence';
 import {
   activateTab,
@@ -25,6 +25,7 @@ import {
   type BrowserSnapshot,
   type BrowserState,
   type BrowserTab,
+  type PageAction,
   type PanelId,
   type WebviewGeometry,
 } from '../browser/types';
@@ -37,6 +38,11 @@ function stateFromSnapshot(snapshot: BrowserSnapshot): BrowserState {
     paletteOpen: false,
     splitPickerTabId: null,
     permissionRequest: null,
+    screenRequest: null,
+    loginRequest: null,
+    pageMenu: null,
+    find: null,
+    closedUrls: [],
     statusMessage: '',
     replayNonce: 0,
   };
@@ -73,6 +79,11 @@ const initial: BrowserState = {
   paletteOpen: false,
   splitPickerTabId: null,
   permissionRequest: null,
+  screenRequest: null,
+  loginRequest: null,
+  pageMenu: null,
+  find: null,
+  closedUrls: [],
   statusMessage: '',
   replayNonce: 0,
 };
@@ -106,7 +117,7 @@ function scheduleSave(): void {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const snapshot = persistableSnapshot(snapshotFromState(get(store)));
-    if (!isTauriRuntime()) {
+    if (!isNativeRuntime()) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       } catch {
@@ -114,7 +125,7 @@ function scheduleSave(): void {
       }
     }
     void desktopBridge.saveState(snapshot).catch(() => {
-      setStatus('Session could not be saved by the Windows runtime.');
+      setStatus('Your session could not be saved.');
     });
   }, 160);
 }
@@ -181,7 +192,9 @@ function handleEvent(event: BrowserEvent): void {
         ...state,
         tabs: updateTab(state.tabs, event.tabId, {
           url: event.url,
+          displayUrl: formatDisplayUrl(event.url),
           loading: true,
+          error: undefined,
           blockedCount: 0,
           canGoBack: Boolean(previous?.canGoBack || gainedHistory),
         }),
@@ -203,8 +216,12 @@ function handleEvent(event: BrowserEvent): void {
   if (event.type === 'navigation-failed') {
     commit((state) => ({
       ...state,
-      tabs: updateTab(state.tabs, event.tabId, { loading: false }),
-      statusMessage: `Could not open ${titleForUrl(event.url)}: ${event.reason}`,
+      tabs: updateTab(state.tabs, event.tabId, {
+        loading: false,
+        // The Linux app hides its blank page, so Dino can explain what went wrong.
+        ...(event.showPage ? { url: event.url, displayUrl: formatDisplayUrl(event.url), title: titleForUrl(event.url), error: event.reason } : {}),
+      }),
+      statusMessage: event.showPage ? '' : `Could not open ${titleForUrl(event.url)}: ${event.reason}`,
     }), false);
     return;
   }
@@ -223,7 +240,8 @@ function handleEvent(event: BrowserEvent): void {
     return;
   }
   if (event.type === 'download-created') {
-    commit((state) => ({ ...state, downloads: [event.download, ...state.downloads].slice(0, 100), panel: null, paletteOpen: false }));
+    // Leave any open menu, so the question can be seen.
+    commit((state) => ({ ...state, pageMenu: null, downloads: [event.download, ...state.downloads].slice(0, 100), panel: null, paletteOpen: false }));
     return;
   }
   if (event.type === 'download-progress') {
@@ -258,6 +276,64 @@ function handleEvent(event: BrowserEvent): void {
       tabs: updateTab(state.tabs, event.tabId, { loading: false }),
       statusMessage: `${event.reason}. Reload the affected tab to recover.`,
     }), false);
+    return;
+  }
+  handleLinuxEvent(event);
+}
+
+function handleLinuxEvent(event: BrowserEvent): void {
+  switch (event.type) {
+    case 'navigation-state':
+      commit((state) => ({ ...state, tabs: updateTab(state.tabs, event.tabId, { canGoBack: event.canGoBack, canGoForward: event.canGoForward }) }), false);
+      break;
+    case 'url-changed': {
+      commit((state) => ({ ...state, tabs: updateTab(state.tabs, event.tabId, { url: event.url, displayUrl: formatDisplayUrl(event.url) }) }));
+      const changed = get(store).tabs.find((tab) => tab.id === event.tabId);
+      if (changed) recordVisit(changed);
+      break;
+    }
+    case 'loading-stopped':
+      commit((state) => ({ ...state, tabs: updateTab(state.tabs, event.tabId, { loading: false }) }), false);
+      break;
+    case 'open-tab':
+      browserStore.newTab(event.isPrivate, event.url, event.background);
+      break;
+    case 'popup-blocked':
+      setStatus('Dino blocked a popup. Click the page and try again if you wanted it.');
+      break;
+    case 'permission-closed':
+      commit((state) => (state.permissionRequest?.id === event.requestId ? { ...state, permissionRequest: null } : state), false);
+      break;
+    case 'screen-requested':
+      commit((state) => ({ ...state, screenRequest: event.request }), false);
+      break;
+    case 'screen-closed':
+      commit((state) => (state.screenRequest?.id === event.requestId ? { ...state, screenRequest: null } : state), false);
+      break;
+    case 'login-requested':
+      commit((state) => ({ ...state, loginRequest: event.request }), false);
+      break;
+    case 'login-closed':
+      commit((state) => (state.loginRequest?.id === event.requestId ? { ...state, loginRequest: null } : state), false);
+      break;
+    case 'page-menu':
+      commit((state) => ({ ...state, panel: null, paletteOpen: false, pageMenu: { id: event.menuId, items: event.items, x: event.x, y: event.y } }), false);
+      break;
+    case 'find-result':
+      commit((state) => (state.find?.tabId === event.tabId ? { ...state, find: { ...state.find, current: event.current, total: event.total } } : state), false);
+      break;
+    case 'zoom-changed':
+      setStatus(`Zoom ${event.percent}%`);
+      break;
+    case 'shortcut':
+      // Goes through the same handler as keys pressed in Dino's own interface.
+      window.dispatchEvent(new KeyboardEvent('keydown', {
+        key: event.key, code: event.code, ctrlKey: event.ctrl, shiftKey: event.shift, altKey: event.alt, cancelable: true,
+      }));
+      break;
+    case 'close-requested':
+      void browserStore.flush().catch(() => undefined).finally(() => desktopBridge.windowAction('close'));
+      break;
   }
 }
 
@@ -294,14 +370,17 @@ export const browserStore = {
       surfaceNativeError('Tracker policy setup failed', error);
     }
 
+    const shown = visibleTabIds(snapshot.splits, snapshot.activeTabId);
     for (const tab of snapshot.tabs) {
       try {
-        await desktopBridge.createTab(tab.id, tab.url, tab.isPrivate);
+        if (shown.includes(tab.id)) await desktopBridge.createTab(tab.id, tab.url, tab.isPrivate);
+        else await desktopBridge.createTab(tab.id, tab.url, tab.isPrivate, true);
       } catch (error) {
         commit((state) => ({ ...state, tabs: updateTab(state.tabs, tab.id, { lifecycle: 'discarded', loading: false }) }), false);
         surfaceNativeError('A restored page could not be created', error);
       }
     }
+    await linuxBridge.ready().catch(() => undefined);
   },
 
   completeOnboarding(): void {
@@ -327,14 +406,17 @@ export const browserStore = {
     this.newTab(false, url);
   },
 
-  newTab(isPrivate = false, url: string = LOCAL_NEW_TAB_URL): string {
+  newTab(isPrivate = false, url: string = LOCAL_NEW_TAB_URL, background = false): string {
     const current = get(store);
     if (current.tabs.length >= 30) {
       setStatus('Close a tab before opening another. Dino caps sessions at 30 tabs.');
       return current.activeTabId;
     }
     const tab = createTab({ isPrivate, url });
-    commit((state) => {
+    if (background) {
+      const waiting = { ...tab, lifecycle: 'background' as const, lastBackgroundedAt: Date.now() };
+      commit((state) => ({ ...state, tabs: [...state.tabs, waiting] }));
+    } else commit((state) => {
       const collection = activateTab(
         { tabs: [...state.tabs, { ...tab, lifecycle: 'background' }], activeTabId: state.activeTabId },
         tab.id,
@@ -353,6 +435,7 @@ export const browserStore = {
     const before = get(store);
     if (!before.tabs.some((tab) => tab.id === tabId)) return;
 
+    const closing = before.tabs.find((tab) => tab.id === tabId);
     const partnerId = splitPartnerId(before.splits, tabId);
     const next = commit((state) => {
       const current = { tabs: state.tabs, activeTabId: state.activeTabId };
@@ -363,6 +446,10 @@ export const browserStore = {
         ...closeTabCollection(ready, tabId),
         splits: state.splits.filter((split) => split.leftId !== tabId && split.rightId !== tabId),
         splitPickerTabId: null,
+        find: null,
+        closedUrls: closing && !closing.isPrivate && closing.url !== LOCAL_NEW_TAB_URL
+          ? [...state.closedUrls, closing.url].slice(-20)
+          : state.closedUrls,
       };
     });
 
@@ -400,6 +487,28 @@ export const browserStore = {
     })();
   },
 
+  reopenTab(): void {
+    const state = get(store);
+    const url = state.closedUrls[state.closedUrls.length - 1];
+    if (!url || state.tabs.length >= 30) return;
+    commit((current) => ({ ...current, closedUrls: current.closedUrls.slice(0, -1) }), false);
+    this.newTab(false, url);
+  },
+
+  /** Moves forward or back through tabs, and wraps around at the ends. */
+  stepTab(step: 1 | -1): void {
+    const { tabs, activeTabId } = get(store);
+    const index = tabs.findIndex((tab) => tab.id === activeTabId);
+    this.activateTab(tabs[(index + step + tabs.length) % tabs.length].id);
+  },
+
+  /** Tabs 1 to 8 by position. 9 is always the last tab. */
+  selectTab(position: number): void {
+    const { tabs } = get(store);
+    const tab = position === 9 ? tabs[tabs.length - 1] : tabs[position - 1];
+    if (tab) this.activateTab(tab.id);
+  },
+
   activateTab(tabId: string): void {
     const state = get(store);
     const target = state.tabs.find((tab) => tab.id === tabId);
@@ -419,6 +528,7 @@ export const browserStore = {
       ...activateTab({ tabs: current.tabs, activeTabId: current.activeTabId }, tabId),
       panel: null,
       splitPickerTabId: null,
+      find: current.find?.tabId === tabId ? current.find : null,
     }));
     for (const id of visible) {
       wakeIfDormant(state.tabs.find((tab) => tab.id === id), id === tabId ? 'Selected tab wake failed' : 'Split tab wake failed');
@@ -449,14 +559,16 @@ export const browserStore = {
           // Leaving a website for a built-in page closes its native view, so there is no history left.
           canGoBack: intent.kind !== 'local' && Boolean(previous?.canGoBack || gainedHistory),
           canGoForward: false,
+          error: undefined,
         }),
         panel: null,
+        find: null,
         statusMessage: intent.kind === 'search' ? `Searching for “${intent.query}”` : '',
       };
     });
     void desktopBridge.navigate(targetId, url).catch((error: unknown) => setStatus(error instanceof Error ? error.message : 'Navigation failed.'));
 
-    if (!isTauriRuntime() && url.startsWith('http')) {
+    if (!isNativeRuntime() && url.startsWith('http')) {
       setTimeout(() => {
         let completed: BrowserTab | undefined;
         commit((current) => {
@@ -588,6 +700,18 @@ export const browserStore = {
     if (!ids.length) return;
     commit((current) => ({ ...current, tabs: sleepTabs(current.tabs, new Set(ids)), statusMessage: `${ids.length} background tab${ids.length === 1 ? '' : 's'} put to sleep.` }));
     void desktopBridge.sleepTabs(ids)
+      .then((kept) => {
+        if (!kept.length) return;
+        const now = Date.now();
+        commit((current) => ({
+          ...current,
+          // Tabs in use are checked again after the usual wait, not straight away.
+          tabs: current.tabs.map((tab) => (kept.includes(tab.id) && tab.lifecycle === 'sleeping'
+            ? { ...tab, lifecycle: 'background' as const, lastBackgroundedAt: now, lastActiveAt: now }
+            : tab)),
+          statusMessage: kept.length === ids.length ? '' : current.statusMessage,
+        }), false);
+      })
       .catch((error: unknown) => {
         commit((current) => ({
           ...current,
@@ -616,7 +740,7 @@ export const browserStore = {
 
   clearBrowserData(): void {
     void desktopBridge.clearBrowsingData()
-      .then(() => setStatus(isTauriRuntime() ? 'Website cookies and storage cleared.' : 'Website data clearing is available in the Windows build.'))
+      .then(() => setStatus(isNativeRuntime() ? 'Website cookies and storage cleared.' : 'Website data can only be cleared in the app.'))
       .catch((error: unknown) => setStatus(error instanceof Error ? error.message : 'Website data could not be cleared.'));
   },
 
@@ -660,6 +784,65 @@ export const browserStore = {
       });
   },
 
+  pageAction(action: PageAction): void {
+    const { activeTabId } = get(store);
+    void linuxBridge.pageAction(activeTabId, action).catch((error: unknown) => setStatus(nativeErrorMessage(error, 'That did not work on this page.')));
+  },
+
+  hardReload(): void {
+    void linuxBridge.hardReload(get(store).activeTabId).catch(() => undefined);
+  },
+
+  openFind(): void {
+    const { activeTabId, tabs } = get(store);
+    if (!tabs.find((tab) => tab.id === activeTabId)?.url.startsWith('http')) return;
+    commit((state) => ({ ...state, panel: null, find: state.find?.tabId === activeTabId ? state.find : { tabId: activeTabId, current: 0, total: 0 } }), false);
+    // A closing menu gives the keyboard back to the page first, so take it after that.
+    setTimeout(() => {
+      void linuxBridge.focusShell().then(() => window.dispatchEvent(new Event('dino:focus-find')));
+    });
+  },
+
+  findText(text: string, forward = true, next = false): void {
+    const { find } = get(store);
+    if (!find) return;
+    if (!text) commit((state) => ({ ...state, find: { ...find, current: 0, total: 0 } }), false);
+    void linuxBridge.find(find.tabId, text, forward, next).catch(() => undefined);
+  },
+
+  closeFind(): void {
+    const { find } = get(store);
+    if (!find) return;
+    commit((state) => ({ ...state, find: null }), false);
+    void linuxBridge.stopFind(find.tabId).catch(() => undefined);
+  },
+
+  closePageMenu(itemId?: string): void {
+    const menu = get(store).pageMenu;
+    commit((state) => ({ ...state, pageMenu: null }), false);
+    if (menu && itemId) void linuxBridge.choosePageMenu(menu.id, itemId).catch(() => undefined);
+  },
+
+  chooseScreen(sourceId: string | null): void {
+    const request = get(store).screenRequest;
+    commit((state) => ({ ...state, screenRequest: null }), false);
+    if (request) void linuxBridge.chooseScreen(request.id, sourceId).catch((error: unknown) => surfaceNativeError('Screen sharing did not start', error));
+  },
+
+  answerLogin(login: { username: string; password: string } | null): void {
+    const request = get(store).loginRequest;
+    commit((state) => ({ ...state, loginRequest: null }), false);
+    if (request) void linuxBridge.answerLogin(request.id, login).catch((error: unknown) => surfaceNativeError('Sign-in failed', error));
+  },
+
+  cancelDownload(id: string): void {
+    void linuxBridge.cancelDownload(id).catch(() => undefined);
+  },
+
+  openDownload(id: string, showOnly = false): void {
+    void linuxBridge.openDownload(id, showOnly).catch((error: unknown) => setStatus(nativeErrorMessage(error, 'That file could not be opened.')));
+  },
+
   dismissStatus(): void {
     setStatus('');
   },
@@ -668,7 +851,7 @@ export const browserStore = {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = undefined;
     const snapshot = persistableSnapshot(snapshotFromState(get(store)));
-    if (isTauriRuntime()) {
+    if (isNativeRuntime()) {
       await desktopBridge.saveState(snapshot);
       return;
     }

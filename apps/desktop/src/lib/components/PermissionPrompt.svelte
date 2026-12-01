@@ -6,7 +6,7 @@
   <div class="permission-scrim" role="presentation">
     <div class="permission-card" role="alertdialog" aria-modal="true" aria-labelledby="permission-title">
       <h2 id="permission-title">Allow {$browserStore.permissionRequest.kind}?</h2>
-      <p><strong>{$browserStore.permissionRequest.origin}</strong> asked to use this device capability. Dino never remembers an allow decision.</p>
+      <p><strong>{$browserStore.permissionRequest.origin}</strong> is asking. Dino forgets this choice when you leave the site.</p>
       <div class="actions">
         <button class="secondary" onclick={() => browserStore.decidePermission('deny')}>Deny</button>
         <button class="primary" onclick={() => browserStore.decidePermission('allow-once')}>Allow once</button>

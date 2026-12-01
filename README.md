@@ -1,14 +1,15 @@
 # Dino
 
-Dino is a Windows-first browser shell with an Android companion. A short original pixel runner unlocks the browser on first launch, then reveals direct, readable browser controls. Dino uses maintained platform web engines instead of shipping a custom engine: Microsoft WebView2 on Windows and Android System WebView on Android.
+Dino is a browser for Windows, Linux, and Android. A short original pixel runner unlocks the browser on first launch, then reveals direct, readable browser controls. Dino uses maintained platform web engines instead of shipping a custom engine: Microsoft WebView2 on Windows, Chromium through Electron on Linux, and Android System WebView on Android.
 
 The browser layout and default dark palette are inspired by Google Chrome. Dino's sprites, icons, scenery, and runner game are original; no Google or Chrome artwork is included. The project is not affiliated with or endorsed by Google. The interface font is [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), used under the SIL Open Font License 1.1.
 
 ## Repository status
 
-Two app-local implementations now live alongside this shared foundation:
+Three apps now live alongside this shared foundation:
 
 - [`apps/desktop`](apps/desktop/README.md) is the Windows reference shell built with Svelte 5, TypeScript, Tauri 2, Rust, and separate WebView2-backed child webviews for remote pages.
+- [`apps/linux`](apps/linux/README.md) is the Linux app. It shows the same interface as Windows and uses Electron, because Ubuntu's WebKitGTK cannot make video calls.
 - [`apps/android`](apps/android/README.md) is the Kotlin/Jetpack Compose companion around Android System WebView.
 
 Both app build pipelines validate and copy the canonical root contracts without rewriting `shared/`, and both unit suites execute all shared vectors. The Windows native layer now has a committed lockfile, compiles and passes strict lint for the Windows target, links its test executables, and produces an unsigned NSIS/portable candidate. Android passes locked unit, lint, debug, and unsigned-release builds. These checks do not establish real WebView behavior, clean-device installation, accessibility, private-profile cleanup, signing, or release performance; those gates remain explicitly unchecked.
@@ -48,6 +49,7 @@ See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Privacy
   hooks/                    Scoped, non-mutating validation hooks
 apps/
   desktop/                  Existing Windows Tauri/WebView2 reference client
+  linux/                    Electron app and .deb package
   android/                  Existing Compose/System-WebView companion
 shared/
   assets/dinos/             Eight original pixel dinosaur SVGs
@@ -60,6 +62,12 @@ docs/                       Product operations and engineering guidance
 ```
 
 `dino.txt` is an optional project-intent record. When present, validation checks that it is unchanged.
+
+## Download builds
+
+The **Build apps** workflow builds and tests all three apps whenever `main` or `pixel-browser-redesign` is pushed. Open a finished run in the repository's **Actions** tab and download the files at the bottom: a Windows installer, a Linux `.deb`, and an Android APK.
+
+Pushing a tag such as `v1.0.0` also creates a **draft** release with all three files, which nobody else can see until you publish it. Tagged builds need the [Android signing key](apps/android/README.md#signing). The Windows installer is not signed, so Windows may show a SmartScreen warning.
 
 ## Validate the shared foundation
 

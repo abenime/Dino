@@ -28,7 +28,8 @@ export type SearchEngineId = 'google' | 'duckduckgo' | 'brave' | 'bing';
 export type TabLifecycle = 'active' | 'background' | 'sleeping' | 'discarded';
 export type PanelId = 'menu' | null;
 export type DownloadStatus = 'pending' | 'awaiting-confirmation' | 'downloading' | 'complete' | 'cancelled' | 'failed';
-export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications' | 'clipboard' | 'midi';
+/** Shown to the user as "Allow {kind}?". Linux also sends phrases such as "camera and microphone". */
+export type PermissionKind = string;
 export type PermissionDecision = 'allow-once' | 'deny';
 
 export interface BrowserTab {
@@ -48,6 +49,8 @@ export interface BrowserTab {
   lastBackgroundedAt?: number;
   zoom: number;
   blockedCount: number;
+  /** Why the page could not be shown. Never saved. */
+  error?: string;
 }
 
 export interface HistoryEntry {
@@ -85,6 +88,34 @@ export interface PermissionRequest {
   kind: PermissionKind;
   requestedAt: number;
 }
+
+export interface ScreenRequest {
+  id: string;
+  origin: string;
+  sources: { id: string; name: string; thumbnail: string }[];
+}
+
+export interface LoginRequest {
+  id: string;
+  host: string;
+  isProxy: boolean;
+  secure: boolean;
+}
+
+export interface PageMenu {
+  id: string;
+  items: { id: string; label: string; divider?: boolean }[];
+  x: number;
+  y: number;
+}
+
+export interface FindState {
+  tabId: string;
+  current: number;
+  total: number;
+}
+
+export type PageAction = 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'print' | 'save-page' | 'devtools';
 
 export interface BrowserSettings {
   themeId: ThemeId;
@@ -126,6 +157,12 @@ export interface BrowserState extends BrowserSnapshot {
   /** Tab that is waiting for the user to choose its split partner. */
   splitPickerTabId: string | null;
   permissionRequest: PermissionRequest | null;
+  screenRequest: ScreenRequest | null;
+  loginRequest: LoginRequest | null;
+  pageMenu: PageMenu | null;
+  find: FindState | null;
+  /** Recently closed addresses, newest last. Private tabs are never added. */
+  closedUrls: string[];
   statusMessage: string;
   replayNonce: number;
 }
@@ -147,12 +184,28 @@ export interface WebviewGeometry {
 export type BrowserEvent =
   | { type: 'navigation-started'; tabId: string; url: string }
   | { type: 'navigation-completed'; tabId: string; url: string; title?: string }
-  | { type: 'navigation-failed'; tabId: string; url: string; reason: string }
+  | { type: 'navigation-failed'; tabId: string; url: string; reason: string; showPage?: boolean }
   | { type: 'tab-focused'; tabId: string }
   | { type: 'title-changed'; tabId: string; title: string }
   | { type: 'permission-requested'; request: PermissionRequest }
   | { type: 'download-created'; download: DownloadRecord }
   | { type: 'download-progress'; downloadId: string; receivedBytes: number; totalBytes?: number }
-  | { type: 'download-updated'; downloadId: string; status: 'downloading' | 'complete' | 'failed'; error?: string }
+  | { type: 'download-updated'; downloadId: string; status: 'downloading' | 'complete' | 'cancelled' | 'failed'; error?: string }
   | { type: 'blocked'; tabId: string; count: number }
-  | { type: 'renderer-failed'; tabId: string; reason: string };
+  | { type: 'renderer-failed'; tabId: string; reason: string }
+  // The rest are sent only by the Linux app.
+  | { type: 'navigation-state'; tabId: string; canGoBack: boolean; canGoForward: boolean }
+  | { type: 'url-changed'; tabId: string; url: string }
+  | { type: 'loading-stopped'; tabId: string }
+  | { type: 'open-tab'; url: string; isPrivate: boolean; background: boolean }
+  | { type: 'popup-blocked'; tabId: string }
+  | { type: 'permission-closed'; requestId: string }
+  | { type: 'screen-requested'; request: ScreenRequest }
+  | { type: 'screen-closed'; requestId: string }
+  | { type: 'login-requested'; request: LoginRequest }
+  | { type: 'login-closed'; requestId: string }
+  | { type: 'page-menu'; tabId: string; menuId: string; items: PageMenu['items']; x: number; y: number }
+  | { type: 'find-result'; tabId: string; current: number; total: number }
+  | { type: 'zoom-changed'; tabId: string; percent: number }
+  | { type: 'shortcut'; tabId: string; key: string; code: string; ctrl: boolean; shift: boolean; alt: boolean }
+  | { type: 'close-requested' };

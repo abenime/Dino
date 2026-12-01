@@ -22,9 +22,6 @@ concurrency:
   group: android-cross-check-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  GRADLE_USER_HOME: ${{ runner.temp }}/dino-gradle
-
 jobs:
   unit-lint-build:
     runs-on: ubuntu-latest
@@ -54,7 +51,7 @@ jobs:
       - name: Run Android release lint
         working-directory: apps/android
         run: bash ./gradlew --no-daemon lintRelease
-      - name: Build unsigned Android release package
+      - name: Build Android release package
         working-directory: apps/android
         run: bash ./gradlew --no-daemon assembleRelease
       - name: Ensure validation left source unchanged

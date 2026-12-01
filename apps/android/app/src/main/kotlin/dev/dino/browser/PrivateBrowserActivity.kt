@@ -56,7 +56,7 @@ class PrivateBrowserActivity : ComponentActivity() {
 
         val contracts = dinoApplication.sharedContracts
         permissions = SitePermissionController(this, browserViewModel::message)
-        fileChooser = FileChooserController(this)
+        fileChooser = FileChooserController(this, browserViewModel::message)
         downloads = DownloadController(this, browserViewModel::message)
         runtime = BrowserRuntime(
             activity = this,
