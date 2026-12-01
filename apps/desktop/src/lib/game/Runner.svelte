@@ -5,9 +5,9 @@
   import { noise } from '../transformation/blood';
   import { DINO_SPRITES, RUNNER_PROPS, type PixelSprite } from './dinoSprites';
   import {
-    BAT_ALTITUDE,
     DINO_X,
     GROUND_Y,
+    OBSTACLES,
     RUNNER_HEIGHT,
     RUNNER_WIDTH,
     SCORE_TO_AWAKEN,
@@ -180,7 +180,7 @@
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, RUNNER_WIDTH, RUNNER_HEIGHT);
 
-    const travelled = runner.activeSeconds * runner.speed;
+    const travelled = runner.distance;
     ctx.fillStyle = '#202020';
     ctx.fillRect(0, 0, RUNNER_WIDTH, RUNNER_HEIGHT);
 
@@ -205,8 +205,19 @@
     }
 
     for (const obstacle of runner.obstacles) {
-      if (obstacle.kind === 'bat') drawSprite(ctx, Math.floor(runner.activeSeconds * 8) % 2 ? BAT_UP : BAT_DOWN, obstacle.x, GROUND_Y - BAT_ALTITUDE, 4);
-      else drawFrame(ctx, RUNNER_PROPS[obstacle.kind], 0, obstacle.x, GROUND_Y, PROP_PIXEL);
+      const { width, height, altitude, hangs } = OBSTACLES[obstacle.kind];
+      const bottom = GROUND_Y - altitude;
+      const flap = Math.floor(runner.activeSeconds * 8) % 2;
+      if (obstacle.kind === 'bat') {
+        drawSprite(ctx, flap ? BAT_UP : BAT_DOWN, obstacle.x, bottom - height, 4);
+        continue;
+      }
+      if (hangs) {
+        ctx.fillStyle = '#9E9E9E';
+        ctx.fillRect(snap(obstacle.x + width / 2) - 1, 0, 2, bottom - height + PROP_PIXEL);
+      }
+      const sprite = RUNNER_PROPS[obstacle.kind];
+      drawFrame(ctx, sprite, flap % sprite.frames.length, obstacle.x, bottom, PROP_PIXEL);
     }
 
     drawRunaway(ctx);

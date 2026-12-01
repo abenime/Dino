@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  BAT_ALTITUDE,
+  DINO_X,
   FINAL_CHASE_SCORE,
-  OBSTACLE_SIZES,
+  GROUND_Y,
+  LEVELS,
+  OBSTACLES,
   RUNAWAY_WIDTH,
   SCORE_TO_AWAKEN,
   advanceRunner,
   canSkipRunner,
   createRunnerState,
+  difficultyAt,
+  levelFor,
+  pickObstacle,
   restartRunner,
   runawayPose,
+  type ObstacleKind,
+  type RunnerInput,
+  type RunnerState,
 } from './engine';
 
 
@@ -40,11 +48,92 @@ describe('runner engine', () => {
     expect(endless.score).toBeGreaterThan(SCORE_TO_AWAKEN);
   });
 
-  it('makes a bat dangerous when standing but safe when ducking', () => {
-    const bat = { id: 1, x: 100, ...OBSTACLE_SIZES.bat, kind: 'bat' as const };
-    const state = { ...createRunnerState(1), spawnIn: 10, obstacles: [bat] };
-    expect(advanceRunner(state, 0.01, { jump: false, duck: false }).status).toBe('dead');
-    expect(advanceRunner(state, 0.01, { jump: false, duck: true }).status).toBe('running');
+  it('makes bats and spiders dangerous when standing but safe when ducking', () => {
+    for (const kind of ['bat', 'spider'] as const) {
+      const state = { ...createRunnerState(1), spawnIn: 10, obstacles: [{ id: 1, x: 100, kind }] };
+      expect(advanceRunner(state, 0.01, { jump: false, duck: false }).status).toBe('dead');
+      expect(advanceRunner(state, 0.01, { jump: false, duck: true }).status).toBe('running');
+    }
+  });
+
+  it('lets a full jump clear a bat but never a hanging spider', () => {
+    const atPeak = (kind: ObstacleKind) => advanceRunner(
+      { ...createRunnerState(1), spawnIn: 10, playerY: GROUND_Y - 115, obstacles: [{ id: 1, x: 100, kind }] },
+      0.01,
+      { jump: false, duck: false },
+    ).status;
+    expect(atPeak('bat')).toBe('running');
+    expect(atPeak('spider')).toBe('dead');
+  });
+
+  it('changes level at 100, 300, 600, and 1000', () => {
+    const level = (score: number) => LEVELS.indexOf(levelFor(score)) + 1;
+    expect([0, 99, 100, 299, 300, 599, 600, 999, 1000, 50_000].map(level)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  });
+
+  it('keeps getting faster and busier until the hardest point, without sudden jumps', () => {
+    let previous = difficultyAt(0);
+    for (let score = 1; score <= 1500; score += 1) {
+      const next = difficultyAt(score);
+      expect(next.speed).toBeGreaterThan(previous.speed);
+      expect(next.speed - previous.speed).toBeLessThan(2);
+      expect(next.gap).toBeLessThan(previous.gap);
+      previous = next;
+    }
+    expect(difficultyAt(9_999)).toEqual(difficultyAt(1500));
+    for (let index = 1; index < LEVELS.length; index += 1) {
+      expect(LEVELS[index].from).toBe(LEVELS[index - 1].to);
+      expect(LEVELS[index].jitter).toBeLessThan(LEVELS[index - 1].jitter);
+    }
+  });
+
+  it('brings new obstacles at every level and keeps the old ones', () => {
+    const seen = (score: number) => new Set(Array.from({ length: 500 }, (_, index) => pickObstacle(score, index / 500)));
+    expect(seen(10)).toEqual(new Set(['grave', 'hand', 'skulls']));
+    expect(seen(50)).toEqual(new Set(['grave', 'hand', 'skulls', 'bat']));
+    const additions: [number, ObstacleKind[]][] = [[100, ['tree']], [300, ['tentacle', 'spider']], [600, ['coffin']], [1000, ['reaper']]];
+    let known = seen(50);
+    for (const [score, added] of additions) {
+      known = new Set([...known, ...added]);
+      expect(seen(score)).toEqual(known);
+    }
+    expect(pickObstacle(1000, 1)).toBe('reaper');
+  });
+
+  /** Jumps so the middle of the jump is over the next ground obstacle, and ducks under the rest. */
+  function autoplay(state: RunnerState): RunnerInput {
+    const center = DINO_X + 46;
+    const input = { jump: false, duck: false };
+    for (const obstacle of state.obstacles) {
+      const { width, altitude } = OBSTACLES[obstacle.kind];
+      const seconds = (obstacle.x + width / 2 - center) / state.speed;
+      if (altitude > 0) input.duck ||= Math.abs(seconds) < 0.22;
+      else input.jump ||= seconds > 0.2 && seconds <= 0.365;
+    }
+    return input;
+  }
+
+  it('can be beaten at every level, including the hardest', () => {
+    for (const start of [0, 100, 300, 600, 1000, 1500]) {
+      const met = new Set<ObstacleKind>();
+      for (let seed = 1; seed <= 40; seed += 1) {
+        const speed = difficultyAt(start).speed;
+        let state: RunnerState = { ...createRunnerState(seed * 7919), score: start, speed };
+        for (let step = 0; step < 60 * 40; step += 1) {
+          state = advanceRunner(state, 1 / 60, autoplay(state), true);
+          for (const obstacle of state.obstacles) met.add(obstacle.kind);
+          if (state.status !== 'running') throw new Error(`Died from ${start} at ${state.score.toFixed(1)} with seed ${seed}: ${JSON.stringify(state.obstacles)}`);
+        }
+      }
+      for (const kind of Object.keys(levelFor(start).obstacles)) expect(met).toContain(kind);
+    }
+  });
+
+  it('scrolls the ground at exactly the obstacle speed', () => {
+    let state: RunnerState = { ...createRunnerState(3), score: 900, activeSeconds: 270, spawnIn: 10, obstacles: [{ id: 1, x: 900, kind: 'grave' }] };
+    const start = state.distance;
+    for (let step = 0; step < 60; step += 1) state = advanceRunner(state, 1 / 60, { jump: false, duck: false }, true);
+    expect(state.distance - start).toBeCloseTo(900 - state.obstacles[0].x, 6);
   });
 
   it('clears the path for the catch at the end of the first run', () => {
@@ -56,7 +145,7 @@ describe('runner engine', () => {
     }
     expect(state.status).toBe('complete');
     const { x } = runawayPose(state);
-    expect(state.obstacles.every((obstacle) => obstacle.x + obstacle.width < 72 || obstacle.x > x + RUNAWAY_WIDTH)).toBe(true);
+    expect(state.obstacles.every((obstacle) => obstacle.x + OBSTACLES[obstacle.kind].width < 72 || obstacle.x > x + RUNAWAY_WIDTH)).toBe(true);
   });
 
   it('keeps the runaway ahead of the dino and clear of every obstacle', () => {
@@ -68,12 +157,12 @@ describe('runner engine', () => {
         const pose = runawayPose(state);
         expect(pose.x).toBeGreaterThan(152);
         for (const obstacle of state.obstacles) {
-          if (obstacle.x >= pose.x + RUNAWAY_WIDTH || obstacle.x + obstacle.width <= pose.x) continue;
-          if (obstacle.kind === 'bat') {
-            const headroom = BAT_ALTITUDE - obstacle.height;
-            expect(pose.lift + (pose.crouching ? 15 : 30)).toBeLessThanOrEqual(headroom);
+          const { width, height, altitude } = OBSTACLES[obstacle.kind];
+          if (obstacle.x >= pose.x + RUNAWAY_WIDTH || obstacle.x + width <= pose.x) continue;
+          if (altitude > 0) {
+            expect(pose.lift + (pose.crouching ? 15 : 30)).toBeLessThanOrEqual(altitude);
           } else {
-            expect(pose.lift).toBeGreaterThanOrEqual(obstacle.height);
+            expect(pose.lift).toBeGreaterThanOrEqual(height);
           }
         }
       }

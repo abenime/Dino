@@ -62,6 +62,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
@@ -199,7 +200,15 @@ private val Moon = PixelSprite(
     rows = listOf("..0000", ".000000", "00110000", "00110000", "00000100", "00000000", ".001000", "..0000"),
     colors = listOf(Color(0xFFE8E8E8), Color(0xFFB0B0B0)),
 )
-private val Obstacles = listOf(DinoSprites.skulls, DinoSprites.hand, DinoSprites.grave).map { it.first() }
+private fun obstacleSprite(kind: ObstacleKind): PixelSprite = when (kind) {
+    ObstacleKind.SKULLS -> DinoSprites.skulls
+    ObstacleKind.HAND -> DinoSprites.hand
+    ObstacleKind.GRAVE -> DinoSprites.grave
+    ObstacleKind.TREE -> DinoSprites.tree
+    ObstacleKind.TENTACLE -> DinoSprites.tentacle
+    ObstacleKind.COFFIN -> DinoSprites.coffin
+    ObstacleKind.REAPER -> DinoSprites.reaper
+}.first()
 
 private const val LUNGE_SECONDS = .38f
 private const val CATCH_SECONDS = .85f
@@ -244,18 +253,20 @@ private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, onJump: () -> 
             // Sprites are a little smaller than the scenery's pixels.
             val art = floor(pixel * .8f).coerceAtLeast(1f)
             val small = floor(art * .67f).coerceAtLeast(1f)
-            val obstacle = Obstacles[state.obstacleIndex % Obstacles.size]
-            val obstacleX = state.obstacleX * size.width
-            val obstacleWidth = obstacle.rows.maxOf { it.length } * art
 
             // She only appears on the first run, where the dino closes in as the score rises.
             val chase = min(1f, state.score / RunnerGame.UNLOCK_SCORE)
             val runawayX = size.width * (.66f - .27f * chase)
-            val distance = abs(obstacleX + obstacleWidth / 2f - (runawayX + 7f * small)) / (size.width * .16f)
-            val runawayLift = if (state.phase == RunnerPhase.UNLOCKED) 0f else 34f * art * (1f - distance * distance).coerceAtLeast(0f)
-
+            var runawayLift = 0f
             if (state.phase != RunnerPhase.UNLOCKED) {
-                drawSprite(obstacle, Offset(obstacleX, ground - obstacle.rows.size * art), art)
+                state.obstacles.forEach { obstacle ->
+                    val sprite = obstacleSprite(obstacle.kind)
+                    val x = obstacle.x * size.width
+                    val middle = x + sprite.rows.maxOf { it.length } * art / 2f
+                    val distance = abs(middle - (runawayX + 7f * small)) / (size.width * .16f)
+                    runawayLift = max(runawayLift, 34f * art * (1f - distance * distance))
+                    drawSprite(sprite, Offset(x, ground - sprite.rows.size * art), art)
+                }
             }
             if (!state.endless && catchSeconds < LUNGE_SECONDS) {
                 val stride = if (runawayLift > 0f) 0 else ((state.activeSeconds + catchSeconds) * 11f).toInt() % 2
