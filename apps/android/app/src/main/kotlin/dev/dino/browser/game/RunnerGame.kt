@@ -17,6 +17,8 @@ data class RunnerState(
     /** Free play: no finish line, and each hit starts a new score. */
     val endless: Boolean = false,
     val best: Int = 0,
+    /** Counts obstacles so each one can look different. */
+    val obstacleIndex: Int = 0,
 ) {
     val displayedScore: Int get() = if (endless) score.toInt() else min(100, score.toInt())
     val canSkip: Boolean get() = !endless && (deaths >= 3 || activeSeconds >= 60f)
@@ -24,6 +26,10 @@ data class RunnerState(
 
 object RunnerGame {
     const val UNLOCK_SCORE = 100f
+    /** Nothing new appears after this on the first run, so the final chase is clear. */
+    const val FINAL_CHASE_SCORE = 88f
+    private const val OBSTACLE_START = 1.05f
+    private const val OBSTACLE_PARKED = 4f
     private const val SCORE_PER_SECOND = 4f
     private const val GRAVITY = 3.2f
     private const val JUMP_VELOCITY = 1.28f
@@ -59,7 +65,11 @@ object RunnerGame {
         }
 
         var obstacle = current.obstacleX - OBSTACLE_SPEED * dt
-        if (obstacle < -0.12f) obstacle = 1.05f
+        var obstacleIndex = current.obstacleIndex
+        if (obstacle < -0.12f) {
+            obstacle = if (!current.endless && current.score >= FINAL_CHASE_SCORE) OBSTACLE_PARKED else OBSTACLE_START
+            obstacleIndex += 1
+        }
 
         val collides = obstacle in 0.12f..0.29f && height < 0.16f
         if (collides) {
@@ -83,6 +93,7 @@ object RunnerGame {
             dinoHeight = max(0f, height),
             verticalVelocity = velocity,
             obstacleX = obstacle,
+            obstacleIndex = obstacleIndex,
             phase = if (!current.endless && score >= UNLOCK_SCORE) RunnerPhase.UNLOCKED else RunnerPhase.RUNNING,
         )
     }

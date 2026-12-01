@@ -132,11 +132,6 @@
     popup = { label: 'Split view options', entries: splitMenuEntries(tabId, state), x: rect.right - 220, y: rect.bottom + 6 };
   }
 
-  function splitButton(event: MouseEvent): void {
-    if (split) openSplitMenu(event, state.activeTabId);
-    else browserStore.toggleSplit();
-  }
-
   /** Short address for the button under a pane. */
   function paneAddress(tab: BrowserTab): string {
     try {
@@ -236,7 +231,7 @@
 
 <div class="browser-shell">
   <TabStrip {state} {playing} onPlay={toggleGame} onTabMenu={openTabMenu} />
-  <Toolbar {state} onSplit={splitButton} />
+  <Toolbar {state} />
   {#if state.settings.showFavorites && state.bookmarks.length > 0}<BookmarksBar bookmarks={state.bookmarks} />{/if}
   <main class="browser-stage">
     <div

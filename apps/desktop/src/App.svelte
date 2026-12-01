@@ -11,6 +11,9 @@
   let phase: AppPhase = 'loading';
   let started = false;
   let observedReplayNonce = 0;
+  /** The game stays on screen behind the blood until it is fully hidden. */
+  let gameHidden = false;
+  let runnerAttempt = 0;
 
   $: theme = getTheme($browserStore.settings.themeId);
   $: browserVisible = phase === 'browser';
@@ -21,6 +24,7 @@
   }
 
   function beginAwakening(): void {
+    gameHidden = false;
     const result = reduceAwakening(phase === 'loading' ? 'game' : phase, {
       type: 'score-changed',
       score: 100,
@@ -44,6 +48,7 @@
   function failAwakening(): void {
     const result = reduceAwakening(phase === 'loading' ? 'transformation' : phase, { type: 'transition-failed' });
     phase = result.state;
+    runnerAttempt += 1;
     browserStore.awakeningFailed();
   }
 
@@ -90,17 +95,19 @@
     </div>
   {/if}
 
-  {#if phase === 'game' && $browserStore.hydrated}
-    <Runner
-      dinoId={$browserStore.settings.dinoId}
-      reducedMotion={$browserStore.settings.reducedMotion}
-      onAwaken={beginAwakening}
-    />
-  {:else if phase === 'transformation'}
+  {#if $browserStore.hydrated && (phase === 'game' || (phase === 'transformation' && !gameHidden))}
+    {#key runnerAttempt}
+      <Runner
+        dinoId={$browserStore.settings.dinoId}
+        reducedMotion={$browserStore.settings.reducedMotion}
+        onAwaken={beginAwakening}
+      />
+    {/key}
+  {/if}
+  {#if phase === 'transformation'}
     <Transformation
-      dinoId={$browserStore.settings.dinoId}
-      effect={theme.awakeningEffect}
       reducedMotion={$browserStore.settings.reducedMotion}
+      onCovered={() => { gameHidden = true; }}
       onDone={() => { void finishAwakening(); }}
       onFailed={failAwakening}
     />

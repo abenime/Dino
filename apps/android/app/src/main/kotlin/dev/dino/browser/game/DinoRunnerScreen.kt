@@ -1,6 +1,9 @@
 package dev.dino.browser.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -53,7 +56,14 @@ import dev.dino.browser.ui.dino.DinoSprites
 import dev.dino.browser.ui.dino.PixelSprite
 import dev.dino.browser.ui.dino.drawSprite
 import dev.dino.browser.ui.pixel.PixelShape
+import dev.dino.browser.ui.pixel.BloodColors
+import dev.dino.browser.ui.pixel.pixelNoise
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,8 +86,10 @@ fun DinoRunnerScreen(
     modifier: Modifier = Modifier,
     runnerViewModel: RunnerViewModel = viewModel { RunnerViewModel() },
     paused: Boolean = false,
+    reducedMotion: Boolean = false,
     onClose: (() -> Unit)? = null,
 ) {
+    val catchSeconds = remember { Animatable(0f) }
     val state by runnerViewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by androidx.compose.runtime.remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -106,7 +118,13 @@ fun DinoRunnerScreen(
     }
 
     LaunchedEffect(state.phase) {
-        if (state.phase == RunnerPhase.UNLOCKED) onUnlocked()
+        if (state.phase == RunnerPhase.UNLOCKED) {
+            if (!reducedMotion) {
+                catchSeconds.snapTo(0f)
+                catchSeconds.animateTo(CATCH_SECONDS, tween((CATCH_SECONDS * 1_000).toInt(), easing = LinearEasing))
+            }
+            onUnlocked()
+        }
     }
 
     Column(
@@ -114,15 +132,16 @@ fun DinoRunnerScreen(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(if (state.endless) "Dino run" else "Wake the browser", style = MaterialTheme.typography.headlineSmall)
-                Text(if (state.endless) "Best ${maxOf(state.best, state.displayedScore)}" else "Score 100 to open Dino.", style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(if (state.endless) "Dino run" else "Catch her to wake the browser", style = MaterialTheme.typography.headlineSmall)
+                Text(if (state.endless) "Best ${maxOf(state.best, state.displayedScore)}" else "Score 100 to catch her and open Dino.", style = MaterialTheme.typography.bodySmall)
             }
             Text(state.displayedScore.toString().padStart(3, '0'), style = MaterialTheme.typography.headlineSmall)
         }
 
         RunnerCanvas(
             state = state,
+            catchSeconds = catchSeconds.value,
             onJump = runnerViewModel::jump,
             modifier = Modifier.fillMaxWidth().height(260.dp),
         )
@@ -131,7 +150,7 @@ fun DinoRunnerScreen(
             Text(
                 when (state.phase) {
                     RunnerPhase.HIT -> "Ouch! Getting back up…"
-                    RunnerPhase.UNLOCKED -> "Waking up…"
+                    RunnerPhase.UNLOCKED -> "Caught her!"
                     RunnerPhase.RUNNING -> "Tap the scene to jump"
                 },
                 style = MaterialTheme.typography.labelLarge,
@@ -180,13 +199,13 @@ private val Moon = PixelSprite(
     rows = listOf("..0000", ".000000", "00110000", "00110000", "00000100", "00000000", ".001000", "..0000"),
     colors = listOf(Color(0xFFE8E8E8), Color(0xFFB0B0B0)),
 )
-private val Mushroom = PixelSprite(
-    rows = listOf("..0000", ".010010", "00000000", "01000010", "...11", "...11", "..1111"),
-    colors = listOf(Color(0xFF9A9A9A), Color(0xFFFFFFFF)),
-)
+private val Obstacles = listOf(DinoSprites.skulls, DinoSprites.hand, DinoSprites.grave).map { it.first() }
+
+private const val LUNGE_SECONDS = .38f
+private const val CATCH_SECONDS = .85f
 
 @Composable
-private fun RunnerCanvas(state: RunnerState, onJump: () -> Unit, modifier: Modifier = Modifier) {
+private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, onJump: () -> Unit, modifier: Modifier = Modifier) {
     val sky = Color(0xFF202020)
     val far = Color(0xFF2D2D2D)
     val near = Color(0xFF3E3E3E)
@@ -222,22 +241,58 @@ private fun RunnerCanvas(state: RunnerState, onJump: () -> Unit, modifier: Modif
             drawRect(Color(0xFFE0E0E0), Offset(0f, ground), Size(size.width, pixel * 2f))
             drawRect(Color(0xFF4A4A4A), Offset(0f, ground + pixel * 2f), Size(size.width, size.height))
 
-            val jump = state.dinoHeight * size.height * 1.6f
+            // Sprites are a little smaller than the scenery's pixels.
+            val art = floor(pixel * .8f).coerceAtLeast(1f)
+            val small = floor(art * .67f).coerceAtLeast(1f)
+            val obstacle = Obstacles[state.obstacleIndex % Obstacles.size]
+            val obstacleX = state.obstacleX * size.width
+            val obstacleWidth = obstacle.rows.maxOf { it.length } * art
+
+            // She only appears on the first run, where the dino closes in as the score rises.
+            val chase = min(1f, state.score / RunnerGame.UNLOCK_SCORE)
+            val runawayX = size.width * (.66f - .27f * chase)
+            val distance = abs(obstacleX + obstacleWidth / 2f - (runawayX + 7f * small)) / (size.width * .16f)
+            val runawayLift = if (state.phase == RunnerPhase.UNLOCKED) 0f else 34f * art * (1f - distance * distance).coerceAtLeast(0f)
+
+            if (state.phase != RunnerPhase.UNLOCKED) {
+                drawSprite(obstacle, Offset(obstacleX, ground - obstacle.rows.size * art), art)
+            }
+            if (!state.endless && catchSeconds < LUNGE_SECONDS) {
+                val stride = if (runawayLift > 0f) 0 else ((state.activeSeconds + catchSeconds) * 11f).toInt() % 2
+                val runaway = DinoSprites.runaway[stride]
+                drawSprite(runaway, Offset(runawayX, ground - runaway.rows.size * small - runawayLift), small)
+            }
+
             // The collision zone spans 12-29% of the width, so the sprite sits over it.
-            val left = floor(size.width * .13f)
-            val top = floor(ground - 20f * pixel - jump)
-            val frame = if (state.dinoHeight > 0f) dino.frames[1] else dino.running(state.activeSeconds)
-            drawSprite(frame, Offset(left, top), pixel)
+            val lunge = min(1f, catchSeconds / LUNGE_SECONDS)
+            val jump = state.dinoHeight * size.height * 1.6f
+            val start = size.width * .13f
+            val left = floor(start + (runawayX - 18f * art - start) * lunge)
+            val top = floor(ground - 20f * art - jump * (1f - lunge) - sin(lunge * PI.toFloat()) * 14f * art)
+            val airborne = state.dinoHeight > 0f || lunge in .001f..0.999f
+            val frame = if (airborne) dino.frames[1] else dino.running(state.activeSeconds)
+            drawSprite(frame, Offset(left, top), art)
             dino.drip?.let { (dripX, dripY) ->
                 listOf(0f, 4f).forEach { offset ->
-                    val fall = (state.activeSeconds * 9f + offset) % 8f
-                    val y = top + floor(dripY + fall) * pixel
+                    val fall = ((state.activeSeconds + catchSeconds) * 9f + offset) % 8f
+                    val y = top + floor(dripY + fall) * art
                     if (y < ground) {
-                        drawRect(Color(0xFFE5202B), Offset(left + (dripX - floor(fall / 3f)) * pixel, y), Size(pixel, pixel))
+                        drawRect(BloodColors[0], Offset(left + (dripX - floor(fall / 3f)) * art, y), Size(art, art))
                     }
                 }
             }
-            drawSprite(Mushroom, Offset(state.obstacleX * size.width, ground - 14f * pixel), pixel * 2f)
+
+            val splash = catchSeconds - LUNGE_SECONDS
+            if (splash > 0f) {
+                repeat(60) { index ->
+                    val angle = -PI.toFloat() * pixelNoise(index + 1)
+                    val force = (50f + 170f * pixelNoise(index + 200)) * art * splash
+                    val drop = (1 + (pixelNoise(index + 400) * 3f).toInt()) * art
+                    val x = runawayX + 4f * art + cos(angle) * force
+                    val y = min(ground - drop, ground - 9f * art + sin(angle) * force + 250f * art * splash * splash)
+                    drawRect(BloodColors[index % BloodColors.size], Offset(floor(x), floor(y)), Size(drop, drop))
+                }
+            }
         }
     }
 }

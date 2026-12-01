@@ -61,13 +61,13 @@
         </button>
       {/each}
     </div>
-    <p class="hint">Press <kbd>Space</kbd> to play</p>
   </div>
+  <p class="hint">Press <kbd>Space</kbd> to play</p>
 </section>
 
 <style>
-  .new-tab { position: relative; height: 100%; overflow: hidden; background: var(--void); }
-  .content { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 11vh, 120px) 24px 24px; overflow: auto; }
+  .new-tab { container-type: inline-size; position: relative; height: 100%; overflow: hidden; background: var(--void); }
+  .content { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; padding: clamp(24px, 11vh, 120px) 24px 84px; overflow: auto; }
   h1 { margin: 0 0 30px; line-height: 0; }
   h1 svg { width: 260px; height: 80px; }
   .new-search { width: min(580px, 100%); height: 50px; flex: 0 0 auto; padding: 2px; background: var(--raised); clip-path: var(--pill); }
@@ -82,7 +82,9 @@
   .shortcuts { width: min(600px, 100%); display: flex; flex-wrap: wrap; justify-content: center; margin-top: 30px; }
   .shortcut { width: 112px; height: 108px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 8px; border: 0; background: transparent; color: var(--ink); font-size: 14px; clip-path: var(--notch); }
   .shortcut:hover { background: var(--hover); }
-  .hint { margin: 10px 0 0; color: var(--muted); }
+  .hint { position: absolute; left: 50%; bottom: 40px; margin: 0; padding: 7px 14px; transform: translateX(-50%); background: var(--void); color: var(--muted); white-space: nowrap; pointer-events: none; clip-path: var(--notch); }
+  /* In a narrow split, sit to the right so the dino stays visible. */
+  @container (max-width: 760px) { .hint { left: auto; right: 24px; transform: none; } }
   kbd { padding: 2px 8px; background: var(--raised); color: var(--ink); font: inherit; clip-path: var(--notch); }
   .disc { width: 48px; height: 48px; display: grid; place-items: center; background: var(--raised); clip-path: var(--pill); }
   .shortcut > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

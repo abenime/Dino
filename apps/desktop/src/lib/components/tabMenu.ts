@@ -15,7 +15,7 @@ export interface Popup {
   y: number;
 }
 
-/** Actions for a split, used by its tabs, its panes, and the address bar button. */
+/** Actions for a split, used by its tabs and its panes. */
 export function splitMenuEntries(tabId: string, state: BrowserState): PopupEntry[] {
   const split = findSplit(state.splits, tabId);
   if (!split) return [];

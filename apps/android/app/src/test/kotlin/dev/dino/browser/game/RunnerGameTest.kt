@@ -39,6 +39,19 @@ class RunnerGameTest {
     }
 
     @Test
+    fun `final chase keeps the path clear until the catch`() {
+        var state = RunnerState(score = RunnerGame.FINAL_CHASE_SCORE, obstacleX = -.11f)
+        repeat(200) {
+            if (state.phase != RunnerPhase.UNLOCKED) {
+                state = RunnerGame.tick(state, .05f)
+                assertTrue(state.phase != RunnerPhase.HIT)
+                assertTrue(state.obstacleX < 0f || state.obstacleX > 1f)
+            }
+        }
+        assertEquals(RunnerPhase.UNLOCKED, state.phase)
+    }
+
+    @Test
     fun `three collisions offer skip and skip unlocks`() {
         var state = RunnerState()
         repeat(3) {
