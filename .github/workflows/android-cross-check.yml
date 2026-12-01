@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 20.19.5
       - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           # The default also asks for "tools", which Google has removed.
           packages: platform-tools

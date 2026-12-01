@@ -140,7 +140,7 @@ jobs:
       - name: Set the version number
         # Phones only accept an update with a higher number than the installed app.
         run: echo "DINO_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >>"$GITHUB_ENV"
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           # The default also asks for "tools", which Google has removed.
           packages: platform-tools
