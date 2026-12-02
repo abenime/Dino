@@ -12,15 +12,15 @@ name = "dino_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "=2.7.4", features = [] }
+tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
 parking_lot = "=0.12.5"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 tauri = { version = "=2.12.5", features = ["unstable"] }
-url = "=2.5.8"
-uuid = { version = "=1.29.2", features = ["v4", "serde"] }
+url = "=2.5.9"
+uuid = { version = "=1.29.3", features = ["v4", "serde"] }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "=0.39.1"
