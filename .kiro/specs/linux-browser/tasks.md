@@ -61,6 +61,9 @@ Build the Linux app in small slices on top of the Windows reference shell. Each 
   - _Requirements: L5.1, L5.2, L5.3, L5.4_
 
 - [ ] 8. Package, install, and document the Linux app
-  - [ ] 8.1 Build the `.deb`, run package checks, and verify install, default-browser registration, and removal on a clean Ubuntu or Debian machine.
-  - [ ] 8.2 Keep the README unsupported-feature list and Electron update notice accurate.
+  - [x] 8.1 Build the `.deb`, run package checks, and verify install and default-browser registration on an Ubuntu machine.
+    - _Evidence: `npm run package` in apps/linux passed every package check on 2026-12-02, and the installed package on the developer PC has a desktop entry handling http and https. The owner also reports using the installed app._
+  - [x] 8.2 Keep the README unsupported-feature list and Electron update notice accurate.
+    - _Evidence: `apps/linux/README.md` lists the unsupported features and the Electron update notice, and they match the app code reviewed on 2026-12-02._
+  - [ ] 8.3 Verify removal and a fresh install on a clean Ubuntu or Debian machine.
   - _Requirements: L6.1, L6.2, L6.3, L6.4_

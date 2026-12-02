@@ -89,7 +89,8 @@ flowchart LR
   - _Requirements: A3.1, A3.2, A3.3, A3.4, A3.5, A3.6, A3.7_
 
 - [ ] 6. Implement tabs, restoration, and resource pressure
-  - [ ] 6.1 Build authoritative immutable tab state, profile scopes, ordering, final-tab replacement, and bounded saved-state transfer models.
+  - [x] 6.1 Build authoritative immutable tab state, profile scopes, ordering, final-tab replacement, and bounded saved-state transfer models.
+    - _Evidence: `testDebugUnitTest` passed 60 tests on 2026-12-02, including 8 TabModelTest and 4 TabSessionTest cases for selection, ordering, bounds, last-tab replacement, per-tab isolation, and private-tab exclusion from saved sessions._
   - [ ] 6.2 Add measured live-WebView limits, least-recently-used eviction, responsive recreation, and no-persist private metadata.
   - [ ] 6.3 Handle backgrounding, memory callbacks, renderer unresponsiveness/termination, explicit reload/close, and loop prevention.
   - [ ] 6.4 Test rotation, activity/process recreation, rapid tab races, 1/5/10-tab pressure, late callbacks, and complete WebView destruction.
