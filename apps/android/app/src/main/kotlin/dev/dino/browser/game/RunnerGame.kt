@@ -90,7 +90,8 @@ object RunnerGame {
      * A jump lasts 0.73 seconds, so gaps must stay longer than that to be beatable.
      */
     private val levels = listOf(
-        Level(0f, 100f, 255f, 400f, 1.55f, 1.05f, .72f),
+        // Starts at the old Android game's pace, which felt right on phones, then follows the desktop game.
+        Level(0f, 100f, 340f, 400f, 1.55f, 1.05f, .72f),
         Level(100f, 300f, 400f, 480f, 1.05f, .96f, .6f),
         Level(300f, 600f, 480f, 560f, .96f, .88f, .5f),
         Level(600f, 1_000f, 560f, 640f, .88f, .82f, .4f),

@@ -1,6 +1,13 @@
 package dev.dino.browser.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.clip
@@ -99,7 +106,15 @@ fun DinoRunnerScreen(
     onClose: (() -> Unit)? = null,
 ) {
     val catchSeconds = remember { Animatable(0f) }
-    val state by runnerViewModel.state.collectAsStateWithLifecycle()
+    // The game changes every frame. Only the canvas reads it every frame, so the rest of the
+    // screen is rebuilt only when something it shows actually changes.
+    val game = runnerViewModel.state.collectAsStateWithLifecycle()
+    val phase by remember { derivedStateOf { game.value.phase } }
+    val endless by remember { derivedStateOf { game.value.endless } }
+    val score by remember { derivedStateOf { game.value.displayedScore } }
+    val best by remember { derivedStateOf { maxOf(game.value.best, game.value.displayedScore) } }
+    val canSkip by remember { derivedStateOf { game.value.canSkip } }
+    val showHint by remember { derivedStateOf { game.value.jumps == 0 && game.value.phase == RunnerPhase.RUNNING } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by androidx.compose.runtime.remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
 
@@ -120,8 +135,8 @@ fun DinoRunnerScreen(
         onFirstFrame()
     }
 
-    LaunchedEffect(resumed, paused, state.phase) {
-        if (!resumed || paused || state.phase == RunnerPhase.UNLOCKED) return@LaunchedEffect
+    LaunchedEffect(resumed, paused, phase) {
+        if (!resumed || paused || phase == RunnerPhase.UNLOCKED) return@LaunchedEffect
         var previous = androidx.compose.runtime.withFrameNanos { it }
         while (currentCoroutineContext().isActive) {
             val now = androidx.compose.runtime.withFrameNanos { it }
@@ -130,8 +145,8 @@ fun DinoRunnerScreen(
         }
     }
 
-    LaunchedEffect(state.phase) {
-        if (state.phase == RunnerPhase.UNLOCKED) {
+    LaunchedEffect(phase) {
+        if (phase == RunnerPhase.UNLOCKED) {
             if (!reducedMotion) {
                 catchSeconds.snapTo(0f)
                 catchSeconds.animateTo(CATCH_SECONDS, tween((CATCH_SECONDS * 1_000).toInt(), easing = LinearEasing))
@@ -156,36 +171,36 @@ fun DinoRunnerScreen(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(if (state.endless) "Dino run" else "Catch her to wake the browser", style = MaterialTheme.typography.headlineSmall)
-                Text(if (state.endless) "Best ${maxOf(state.best, state.displayedScore)}" else "Score 100 to catch her and open Dino.", style = MaterialTheme.typography.bodySmall)
+                Text(if (endless) "Dino run" else "Catch her to wake the browser", style = MaterialTheme.typography.headlineSmall)
+                Text(if (endless) "Best $best" else "Score 100 to catch her and open Dino.", style = MaterialTheme.typography.bodySmall)
             }
-            Text(state.displayedScore.toString().padStart(3, '0'), style = MaterialTheme.typography.headlineSmall)
+            Text(score.toString().padStart(3, '0'), style = MaterialTheme.typography.headlineSmall)
         }
 
         // Shrinks on short screens, so the buttons below always fit.
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             RunnerCanvas(
-                state = state,
-                catchSeconds = catchSeconds.value,
+                state = { game.value },
+                catchSeconds = { catchSeconds.value },
                 modifier = Modifier.fillMaxWidth().aspectRatio(RunnerGame.WIDTH / RunnerGame.HEIGHT),
             )
-            TapHint(visible = state.jumps == 0 && state.phase == RunnerPhase.RUNNING, endless = state.endless)
+            TapHint(visible = showHint, endless = endless)
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(
-                when (state.phase) {
+                when (phase) {
                     RunnerPhase.HIT -> "Ouch! Getting back up…"
                     RunnerPhase.UNLOCKED -> "Caught her!"
                     RunnerPhase.RUNNING -> ""
                 },
                 style = MaterialTheme.typography.labelLarge,
-                color = if (state.phase == RunnerPhase.HIT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
+                color = if (phase == RunnerPhase.HIT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
             )
             onClose?.let { close ->
                 FilledTonalButton(shape = PixelShape.Small, onClick = close, modifier = Modifier.padding(top = 8.dp)) { Text("Close") }
             }
-            AnimatedVisibility(state.canSkip && state.phase != RunnerPhase.UNLOCKED) {
+            AnimatedVisibility(canSkip && phase != RunnerPhase.UNLOCKED) {
                 FilledTonalButton(shape = PixelShape.Small, onClick = runnerViewModel::skip, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Skip")
                 }
@@ -274,20 +289,37 @@ private class GameDraw(private val scope: DrawScope) {
         if (right > left && bottom > top) scope.drawRect(color, Offset(left, top), Size(right - left, bottom - top))
     }
 
-    /** Draws a sprite whose bottom-left corner is at [x], [bottom]. */
+    /** Draws a sprite whose bottom-left corner is at [x], [bottom], as one picture scaled without blurring. */
     fun sprite(sprite: PixelSprite, x: Float, bottom: Float, pixel: Float) {
-        val top = bottom - sprite.rows.size * pixel
-        sprite.rows.forEachIndexed { row, cells ->
-            cells.forEachIndexed { column, cell ->
-                val color = sprite.colors.getOrNull(cell - '0') ?: return@forEachIndexed
-                rect(color, x + column * pixel, top + row * pixel, pixel, pixel)
-            }
-        }
+        val image = sprite.image()
+        val left = snap(x)
+        val top = snap(bottom - image.height * pixel)
+        val right = snap(x + image.width * pixel)
+        val base = snap(bottom)
+        if (right <= left || base <= top) return
+        scope.drawImage(
+            image = image,
+            dstOffset = IntOffset(left.toInt(), top.toInt()),
+            dstSize = IntSize((right - left).toInt(), (base - top).toInt()),
+            filterQuality = FilterQuality.None,
+        )
     }
 }
 
+/** Each sprite is turned into a small picture once, then reused every frame. */
+private val spriteImages = HashMap<PixelSprite, ImageBitmap>()
+
+private fun PixelSprite.image(): ImageBitmap = spriteImages.getOrPut(this) {
+    val width = rows.maxOf { it.length }
+    val pixels = IntArray(width * rows.size)
+    rows.forEachIndexed { y, row ->
+        row.forEachIndexed { x, cell -> colors.getOrNull(cell - '0')?.let { pixels[y * width + x] = it.toArgb() } }
+    }
+    android.graphics.Bitmap.createBitmap(pixels, width, rows.size, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
 @Composable
-private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, modifier: Modifier = Modifier) {
+private fun RunnerCanvas(state: () -> RunnerState, catchSeconds: () -> Float, modifier: Modifier = Modifier) {
     val sky = Color(0xFF202020)
     val far = Color(0xFF2D2D2D)
     val near = Color(0xFF3E3E3E)
@@ -296,8 +328,10 @@ private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, modifier: Modi
     Canvas(
         modifier = modifier
             .clip(PixelShape.Large)
-            .semantics { contentDescription = "Runner game. Tap anywhere to jump. Score ${state.displayedScore}. ${state.deaths} deaths." },
+            .semantics { contentDescription = "Runner game. Tap anywhere to jump." },
     ) {
+        val state = state()
+        val catchSeconds = catchSeconds()
         val draw = GameDraw(this)
         val ground = RunnerGame.GROUND
         draw.rect(sky, 0f, 0f, RunnerGame.WIDTH, RunnerGame.HEIGHT)
