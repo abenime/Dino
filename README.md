@@ -12,7 +12,11 @@ Three apps now live alongside this shared foundation:
 - [`apps/linux`](apps/linux/README.md) is the Linux app. It shows the same interface as Windows and uses Electron, because Ubuntu's WebKitGTK cannot make video calls.
 - [`apps/android`](apps/android/README.md) is the Kotlin/Jetpack Compose companion around Android System WebView.
 
-Both app build pipelines validate and copy the canonical root contracts without rewriting `shared/`, and both unit suites execute all shared vectors. The Windows native layer now has a committed lockfile, compiles and passes strict lint for the Windows target, links its test executables, and produces an unsigned NSIS/portable candidate. Android passes locked unit, lint, debug, and unsigned-release builds. These checks do not establish real WebView behavior, clean-device installation, accessibility, private-profile cleanup, signing, or release performance; those gates remain explicitly unchecked.
+All three apps run the same game first: a scary pixel T. rex chases a runaway through a haunted night of skulls, graves, coffins, and reapers. Score 100 to catch her, and the browser wakes up. After that, the game stays one tap away as free play.
+
+Each app has tabs, private tabs, bookmarks, history, and a new-tab page. The Windows and Linux apps also have split view. On Android, private tabs show a notification with **Close all private tabs**, and are hidden in the recent-apps screen.
+
+Dino was built for the Kiroween 2026 hackathon in the Costume Contest category. The [`.kiro`](.kiro) folder holds the specs, steering, and hooks used to build it.
 
 ## Product principles
 
