@@ -65,9 +65,9 @@ docs/                       Product operations and engineering guidance
 
 ## Download builds
 
-The **Build apps** workflow builds all three apps, without running tests, whenever `main` or `pixel-browser-redesign` is pushed. Open a finished run in the repository's **Actions** tab and download the files at the bottom: a Windows installer, a Linux `.deb`, and an Android APK.
+Every push to `main` runs the **Build apps** workflow. It builds all three apps without running tests, then publishes them on the repository's **Releases** page as `Dino build <number>`: a Windows installer, a Linux `.deb`, and an Android APK. If any app fails to build, no release is published. You can also start it from the **Actions** tab.
 
-Pushing a tag such as `v1.0.0` also creates a **draft** release with all three files, which nobody else can see until you publish it. Tagged builds need the [Android signing key](apps/android/README.md#signing). The Windows installer is not signed, so Windows may show a SmartScreen warning.
+The Windows installer is not signed, so Windows may show a SmartScreen warning. Until the [Android signing key](apps/android/README.md#signing) is added as GitHub secrets, each APK uses a different temporary key, so a new APK will not install over an older one.
 
 ## Validate the shared foundation
 
