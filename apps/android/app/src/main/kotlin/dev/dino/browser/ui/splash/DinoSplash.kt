@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.dino.browser.ui.dino.DinoSprites
+import dev.dino.browser.ui.pixel.BloodColors
 import dev.dino.browser.ui.pixel.pixelNoise
 import kotlin.math.PI
 import kotlin.math.cos
@@ -42,50 +44,22 @@ private val Word = listOf(
     "######.....######...###....###....######..",
 )
 
-/** A small, original, smiling dino. Its top [PEEK] rows show above the word. */
-private val Dino = listOf(
-    "......S.S.S.......",
-    ".....#########....",
-    "....###########...",
-    "...#######WE#####.",
-    "...#######EE######",
-    "...####CC#########",
-    "...########M###M##",
-    "...#########MMM##.",
-    "...#############..",
-    "..##########......",
-    ".#########AA......",
-    ".##########.......",
-    "..########........",
-    "..########........",
-    "...##..##.........",
-)
-private const val PEEK = 11
-private const val DINO_COLUMN = 27
+/** The game's scary dino. Its top [PEEK] rows, with the bleeding eye and jaws, show above the word. */
+private val Rex = DinoSprites.dino("tyrannosaurus")
+private const val PEEK = 13
+private const val DINO_COLUMN = 12
 
 private val Background = Color(0xFF202124)
 private val Letter = Color(0xFFFFFFFF)
 private val LetterShadow = Color(0xFF5F6368)
-private val DinoColors = mapOf(
-    '#' to Color(0xFF8AB4F8),
-    'S' to Color(0xFF5A80C8),
-    'A' to Color(0xFF5A80C8),
-    'E' to Background,
-    'M' to Background,
-    'W' to Color(0xFFFFFFFF),
-    'C' to Color(0xFFF28B9B),
-)
-
 private const val BUILD_MS = 900f
 private const val CELL_GROW_MS = 140f
 private const val POP_AT_MS = 950f
-private const val BLINK_AT_MS = 1_550f
-private const val BLINK_MS = 130f
 private const val FADE_AT_MS = 2_000f
 private const val FADE_MS = 260f
 
 /**
- * The opening screen: "DINO" builds up pixel by pixel, then a small dino pops up behind it.
+ * The opening screen: "DINO" builds up pixel by pixel, then the scary dino rises behind it.
  * [onReveal] runs when the fade begins, so the app can appear underneath. [onFinished] runs at the end.
  */
 @Composable
@@ -94,7 +68,7 @@ fun DinoSplash(onReveal: () -> Unit, onFinished: () -> Unit, modifier: Modifier 
     val finish by rememberUpdatedState(onFinished)
     // Without animations, show the finished picture briefly.
     val still = remember { !ValueAnimator.areAnimatorsEnabled() }
-    var time by remember { mutableFloatStateOf(if (still) BLINK_AT_MS + BLINK_MS else 0f) }
+    var time by remember { mutableFloatStateOf(if (still) FADE_AT_MS - 400f else 0f) }
 
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
@@ -128,16 +102,23 @@ fun DinoSplash(onReveal: () -> Unit, onFinished: () -> Unit, modifier: Modifier 
         if (time >= POP_AT_MS) {
             val rise = 1f - exp(-6f * popSeconds) * cos(11f * popSeconds)
             val top = floor(wordTop - PEEK * cell * rise)
-            val blinking = time in BLINK_AT_MS..(BLINK_AT_MS + BLINK_MS)
+            val sprite = Rex.frames.first()
+            val dinoLeft = left + DINO_COLUMN * cell
             // Clipped at the word's top, so it never shows through the gaps between letters.
             clipRect(top = 0f, bottom = wordTop) {
-                Dino.forEachIndexed { row, cells ->
+                sprite.rows.forEachIndexed { row, cells ->
                     cells.forEachIndexed { column, char ->
-                        var color = DinoColors[char] ?: return@forEachIndexed
-                        if (blinking && (char == 'E' || char == 'W')) color = DinoColors.getValue('#')
+                        val color = sprite.colors.getOrNull(char - '0') ?: return@forEachIndexed
+                        drawRect(color.copy(alpha = alpha), Offset(dinoLeft + column * cell, top + row * cell), Size(cell, cell))
+                    }
+                }
+                // Blood keeps dripping from its eye, like in the game.
+                Rex.drip?.let { (dripX, dripY) ->
+                    listOf(0f, 4f).forEach { offset ->
+                        val fall = (popSeconds * 9f + offset) % 8f
                         drawRect(
-                            color.copy(alpha = alpha),
-                            Offset(left + (DINO_COLUMN + column) * cell, top + row * cell),
+                            BloodColors[0].copy(alpha = alpha),
+                            Offset(dinoLeft + (dripX - floor(fall / 3f)) * cell, top + floor(dripY + fall) * cell),
                             Size(cell, cell),
                         )
                     }
