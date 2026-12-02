@@ -22,7 +22,9 @@ The first launch starts an original Canvas runner immediately. The browser is wa
 - Find in page, per-tab desktop mode and text zoom, share/copy/open externally, and category-based data clearing
 - Five canonical shared themes and eight canonical shared dinosaur identities
 
-Private browsing avoids Dino-managed durable history. It does not claim network anonymity. Downloads, copied links, shared links, and external apps intentionally leave private browsing. Dino requests WebView-profile cleanup during startup and normal close; Android may terminate a process without running close callbacks, so the next private-process startup repeats cleanup before creating a browsing WebView.
+**Private tabs** open alongside normal tabs, from the menu or the tab list. They use their own WebView profile, so their cookies, site storage, and cache stay apart from normal tabs, and nothing from them is added to history or restored after a restart. While any are open, a notification offers **Close all private tabs**. Closing the last one deletes the profile; if Dino is stopped unexpectedly first, the next launch deletes it. While a private tab is on screen, Android shows a blank preview in recent apps and blocks screenshots.
+
+Private tabs need a WebView with profile support. On phones with an older WebView, Dino opens private browsing in a separate private window and process instead. Private browsing does not hide you from websites or your network. Downloads, copied links, shared links, and external apps leave private browsing.
 
 ## Shared-contract generation
 

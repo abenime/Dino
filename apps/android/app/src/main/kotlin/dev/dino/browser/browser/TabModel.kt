@@ -49,6 +49,18 @@ data class TabState(
         return copy(tabs = remaining, activeTabId = newActive).select(newActive, now)
     }
 
+    /** Closes every private tab. If nothing else is left, one new normal tab remains. */
+    fun closePrivate(now: Long = System.currentTimeMillis()): TabState {
+        val remaining = tabs.filterNot { it.privateMode }
+        if (remaining.size == tabs.size) return this
+        if (remaining.isEmpty()) {
+            val tab = BrowserTab(nextId, lastAccessedAt = now)
+            return TabState(listOf(tab), tab.id, nextId + 1)
+        }
+        val active = remaining.firstOrNull { it.id == activeTabId } ?: remaining.maxBy { it.lastAccessedAt }
+        return copy(tabs = remaining, activeTabId = active.id).select(active.id, now)
+    }
+
     fun update(id: Long, transform: (BrowserTab) -> BrowserTab): TabState =
         copy(tabs = tabs.map { if (it.id == id) transform(it) else it })
 

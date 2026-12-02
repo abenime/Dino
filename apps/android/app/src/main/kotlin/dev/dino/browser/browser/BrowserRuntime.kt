@@ -117,6 +117,8 @@ class BrowserRuntime(
 
     private fun createEntry(tab: BrowserTab): Entry {
         val webView = WebView(activity)
+        // Private tabs keep their cookies, storage, and cache apart from normal tabs.
+        if (tab.privateMode && !viewModel.privateMode) PrivateProfile.attach(activity, webView)
         // With the default size, WebView tells pages the screen has almost no height, which breaks their layout.
         val fill = ViewGroup.LayoutParams.MATCH_PARENT
         webView.layoutParams = ViewGroup.LayoutParams(fill, fill)
@@ -191,10 +193,27 @@ class BrowserRuntime(
     fun clearFind() { entries[viewModel.tabs.value.activeTabId]?.webView?.clearMatches() }
     fun respondToDownload(operationId: Long, allow: Boolean) = downloads.respond(operationId, allow)
 
-    fun addTab(url: String): Long {
+    fun addTab(url: String, privateTab: Boolean = viewModel.privateMode): Long {
         clearFind()
         invalidatePendingOperations()
-        return viewModel.addTab(url)
+        return viewModel.addTab(url, privateTab)
+    }
+
+    /** Closes every private tab and destroys its page. Returns false if there were none. */
+    fun closeAllPrivateTabs(): Boolean {
+        if (viewModel.isPrivateTab(viewModel.tabs.value.activeTabId)) {
+            clearFind()
+            invalidatePendingOperations()
+            fullscreen.exit()
+        }
+        val closed = viewModel.closePrivateTabs()
+        closed.forEach { id ->
+            openers.remove(id)
+            removeEntry(id)
+        }
+        openers.values.removeAll { it in closed }
+        updateRunningTabs()
+        return closed.isNotEmpty()
     }
 
     fun selectTab(tabId: Long) {
@@ -702,7 +721,8 @@ class BrowserRuntime(
                 viewModel.message("Popup blocked")
                 return false
             }
-            val popupId = addTab(DinoPages.NEW_TAB)
+            // A popup from a private tab is private too.
+            val popupId = addTab(DinoPages.NEW_TAB, privateTab = viewModel.isPrivateTab(tabId))
             // At the tab limit no tab is added, so the current tab comes back.
             if (popupId == tabId) return false
             openers[popupId] = tabId

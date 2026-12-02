@@ -1,25 +1,31 @@
 package dev.dino.browser.game
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +43,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -55,15 +60,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dino.browser.ui.dino.DinoSprites
 import dev.dino.browser.ui.dino.PixelSprite
-import dev.dino.browser.ui.dino.drawSprite
 import dev.dino.browser.ui.pixel.PixelShape
 import dev.dino.browser.ui.pixel.BloodColors
 import dev.dino.browser.ui.pixel.pixelNoise
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
@@ -138,8 +140,18 @@ fun DinoRunnerScreen(
         }
     }
 
+    // The whole screen is the jump button. Buttons on it still work, because they take their taps first.
     Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(20.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(runnerViewModel) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    runnerViewModel.jump()
+                }
+            }
+            .padding(20.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -150,26 +162,26 @@ fun DinoRunnerScreen(
             Text(state.displayedScore.toString().padStart(3, '0'), style = MaterialTheme.typography.headlineSmall)
         }
 
-        RunnerCanvas(
-            state = state,
-            catchSeconds = catchSeconds.value,
-            onJump = runnerViewModel::jump,
-            // Shrinks on short screens, so the buttons below always fit.
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 260.dp).fillMaxHeight(),
-        )
+        // Shrinks on short screens, so the buttons below always fit.
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            RunnerCanvas(
+                state = state,
+                catchSeconds = catchSeconds.value,
+                modifier = Modifier.fillMaxWidth().aspectRatio(RunnerGame.WIDTH / RunnerGame.HEIGHT),
+            )
+            TapHint(visible = state.jumps == 0 && state.phase == RunnerPhase.RUNNING, endless = state.endless)
+        }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(
                 when (state.phase) {
                     RunnerPhase.HIT -> "Ouch! Getting back up…"
                     RunnerPhase.UNLOCKED -> "Caught her!"
-                    RunnerPhase.RUNNING -> "Tap the scene to jump"
+                    RunnerPhase.RUNNING -> ""
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = if (state.phase == RunnerPhase.HIT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
             )
-            Spacer(Modifier.size(12.dp))
-            Button(shape = PixelShape.Small, onClick = runnerViewModel::jump, enabled = state.phase == RunnerPhase.RUNNING) { Text("Jump") }
             onClose?.let { close ->
                 FilledTonalButton(shape = PixelShape.Small, onClick = close, modifier = Modifier.padding(top = 8.dp)) { Text("Close") }
             }
@@ -179,6 +191,26 @@ fun DinoRunnerScreen(
                 }
             }
         }
+    }
+}
+
+/** A faded, gently pulsing hint that goes away after the first jump. */
+@Composable
+private fun TapHint(visible: Boolean, endless: Boolean) {
+    val pulse = rememberInfiniteTransition(label = "hint")
+    val alpha by pulse.animateFloat(
+        initialValue = .35f,
+        targetValue = .7f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "hint alpha",
+    )
+    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut(tween(400))) {
+        Text(
+            if (endless) "Tap anywhere or press Space to jump" else "Tap anywhere to jump",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.graphicsLayer { this.alpha = alpha },
+        )
     }
 }
 
@@ -223,9 +255,39 @@ private fun obstacleSprite(kind: ObstacleKind): PixelSprite = when (kind) {
 
 private const val LUNGE_SECONDS = .38f
 private const val CATCH_SECONDS = .85f
+private const val HILL_BLOCK = 16f
+
+/**
+ * Draws in game units scaled to the screen. Every edge is rounded to a whole screen pixel,
+ * so neighbouring art pixels always meet without gaps.
+ */
+private class GameDraw(private val scope: DrawScope) {
+    val scale = scope.size.width / RunnerGame.WIDTH
+
+    private fun snap(value: Float) = floor(value * scale)
+
+    fun rect(color: Color, x: Float, y: Float, width: Float, height: Float) {
+        val left = snap(x)
+        val top = snap(y)
+        val right = snap(x + width)
+        val bottom = snap(y + height)
+        if (right > left && bottom > top) scope.drawRect(color, Offset(left, top), Size(right - left, bottom - top))
+    }
+
+    /** Draws a sprite whose bottom-left corner is at [x], [bottom]. */
+    fun sprite(sprite: PixelSprite, x: Float, bottom: Float, pixel: Float) {
+        val top = bottom - sprite.rows.size * pixel
+        sprite.rows.forEachIndexed { row, cells ->
+            cells.forEachIndexed { column, cell ->
+                val color = sprite.colors.getOrNull(cell - '0') ?: return@forEachIndexed
+                rect(color, x + column * pixel, top + row * pixel, pixel, pixel)
+            }
+        }
+    }
+}
 
 @Composable
-private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, onJump: () -> Unit, modifier: Modifier = Modifier) {
+private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, modifier: Modifier = Modifier) {
     val sky = Color(0xFF202020)
     val far = Color(0xFF2D2D2D)
     val near = Color(0xFF3E3E3E)
@@ -233,87 +295,68 @@ private fun RunnerCanvas(state: RunnerState, catchSeconds: Float, onJump: () -> 
     val dino = DinoSprites.dino("tyrannosaurus")
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = "Runner game. Score ${state.displayedScore}. ${state.deaths} deaths." }
-            .pointerInput(Unit) { detectTapGestures { onJump() } },
+            .clip(PixelShape.Large)
+            .semantics { contentDescription = "Runner game. Tap anywhere to jump. Score ${state.displayedScore}. ${state.deaths} deaths." },
     ) {
-        // Whole device pixels keep every art pixel square and seam-free.
-        val pixel = floor(size.width / 130f).coerceAtLeast(1f)
-        val block = pixel * 5f
-        val ground = floor(size.height * .78f)
-        drawRect(sky)
+        val draw = GameDraw(this)
+        val ground = RunnerGame.GROUND
+        draw.rect(sky, 0f, 0f, RunnerGame.WIDTH, RunnerGame.HEIGHT)
         listOf(.08f to .12f, .22f to .3f, .37f to .08f, .52f to .24f, .64f to .1f, .93f to .34f).forEach { (x, y) ->
-            drawRect(star, Offset(floor(size.width * x), floor(size.height * y)), Size(pixel, pixel))
+            draw.rect(star, RunnerGame.WIDTH * x, RunnerGame.HEIGHT * y, 4f, 4f)
         }
-        drawSprite(Moon, Offset(size.width * .76f, size.height * .08f), pixel * 2f)
+        draw.sprite(Moon, 600f, 100f, 8f)
 
         fun hills(heights: List<Int>, speed: Float, color: Color) {
-            val offset = state.activeSeconds * speed * pixel
-            val first = (offset / block).toInt()
-            val shift = floor(offset % block)
-            for (column in 0..(size.width / block).toInt() + 1) {
-                val height = heights[(first + column) % heights.size] * block
-                drawRect(color, Offset(column * block - shift, ground - height), Size(block, height))
+            val offset = state.distance * speed
+            val first = (offset / HILL_BLOCK).toInt()
+            val shift = offset % HILL_BLOCK
+            for (column in 0..(RunnerGame.WIDTH / HILL_BLOCK).toInt() + 1) {
+                val height = heights[(first + column) % heights.size] * HILL_BLOCK
+                draw.rect(color, column * HILL_BLOCK - shift, ground - height, HILL_BLOCK, height)
             }
         }
-        clipRect {
-            hills(FarHills, 4f, far)
-            hills(NearHills, 10f, near)
-            drawRect(Color(0xFFE0E0E0), Offset(0f, ground), Size(size.width, pixel * 2f))
-            drawRect(Color(0xFF4A4A4A), Offset(0f, ground + pixel * 2f), Size(size.width, size.height))
+        hills(FarHills, .05f, far)
+        hills(NearHills, .14f, near)
+        draw.rect(Color(0xFFE0E0E0), 0f, ground, RunnerGame.WIDTH, 6f)
+        draw.rect(Color(0xFF4A4A4A), 0f, ground + 6f, RunnerGame.WIDTH, RunnerGame.HEIGHT - ground - 6f)
 
-            // Sprites are a little smaller than the scenery's pixels.
-            val art = floor(pixel * .8f).coerceAtLeast(1f)
-            val small = floor(art * .67f).coerceAtLeast(1f)
-
-            // She only appears on the first run, where the dino closes in as the score rises.
-            val chase = min(1f, state.score / RunnerGame.UNLOCK_SCORE)
-            val runawayX = size.width * (.66f - .27f * chase)
-            var runawayLift = 0f
-            if (state.phase != RunnerPhase.UNLOCKED) {
-                state.obstacles.forEach { obstacle ->
-                    val sprite = obstacleSprite(obstacle.kind)
-                    val x = obstacle.x * size.width
-                    val middle = x + sprite.rows.maxOf { it.length } * art / 2f
-                    val distance = abs(middle - (runawayX + 7f * small)) / (size.width * .16f)
-                    runawayLift = max(runawayLift, 34f * art * (1f - distance * distance))
-                    drawSprite(sprite, Offset(x, ground - sprite.rows.size * art), art)
-                }
+        // She only appears on the first run, where the dino closes in as the score rises.
+        val pose = RunnerGame.runawayPose(state)
+        if (state.phase != RunnerPhase.UNLOCKED) {
+            state.obstacles.forEach { obstacle ->
+                draw.sprite(obstacleSprite(obstacle.kind), obstacle.x, ground, RunnerGame.OBSTACLE_PIXEL)
             }
-            if (!state.endless && catchSeconds < LUNGE_SECONDS) {
-                val stride = if (runawayLift > 0f) 0 else ((state.activeSeconds + catchSeconds) * 11f).toInt() % 2
-                val runaway = DinoSprites.runaway[stride]
-                drawSprite(runaway, Offset(runawayX, ground - runaway.rows.size * small - runawayLift), small)
-            }
+        }
+        if (!state.endless && catchSeconds < LUNGE_SECONDS) {
+            val stride = if (pose.lift > 0f) 0 else ((state.activeSeconds + catchSeconds) * 11f).toInt() % 2
+            draw.sprite(DinoSprites.runaway[stride], pose.x, ground - pose.lift, RunnerGame.RUNAWAY_PIXEL)
+        }
 
-            // The collision zone spans 12-29% of the width, so the sprite sits over it.
-            val lunge = min(1f, catchSeconds / LUNGE_SECONDS)
-            val jump = state.dinoHeight * size.height * 1.6f
-            val start = size.width * .13f
-            val left = floor(start + (runawayX - 18f * art - start) * lunge)
-            val top = floor(ground - 20f * art - jump * (1f - lunge) - sin(lunge * PI.toFloat()) * 14f * art)
-            val airborne = state.dinoHeight > 0f || lunge in .001f..0.999f
-            val frame = if (airborne) dino.frames[1] else dino.running(state.activeSeconds)
-            drawSprite(frame, Offset(left, top), art)
-            dino.drip?.let { (dripX, dripY) ->
-                listOf(0f, 4f).forEach { offset ->
-                    val fall = ((state.activeSeconds + catchSeconds) * 9f + offset) % 8f
-                    val y = top + floor(dripY + fall) * art
-                    if (y < ground) {
-                        drawRect(BloodColors[0], Offset(left + (dripX - floor(fall / 3f)) * art, y), Size(art, art))
-                    }
-                }
+        val pixel = RunnerGame.DINO_PIXEL
+        val lunge = min(1f, catchSeconds / LUNGE_SECONDS)
+        val left = RunnerGame.DINO_X + (pose.x - 46f - RunnerGame.DINO_X) * lunge
+        val bottom = ground - state.dinoHeight * (1f - lunge) - sin(lunge * PI.toFloat()) * 34f
+        val airborne = !state.onGround || lunge in .001f..0.999f
+        val frame = if (airborne) dino.frames[1] else dino.running(state.activeSeconds)
+        draw.sprite(frame, left, bottom, pixel)
+        dino.drip?.let { (dripX, dripY) ->
+            val top = bottom - frame.rows.size * pixel
+            listOf(0f, 4f).forEach { offset ->
+                val fall = ((state.activeSeconds + catchSeconds) * 9f + offset) % 8f
+                val y = top + floor(dripY + fall) * pixel
+                if (y < ground) draw.rect(BloodColors[0], left + (dripX - floor(fall / 3f)) * pixel, y, pixel, pixel)
             }
+        }
 
-            val splash = catchSeconds - LUNGE_SECONDS
-            if (splash > 0f) {
-                repeat(60) { index ->
-                    val angle = -PI.toFloat() * pixelNoise(index + 1)
-                    val force = (50f + 170f * pixelNoise(index + 200)) * art * splash
-                    val drop = (1 + (pixelNoise(index + 400) * 3f).toInt()) * art
-                    val x = runawayX + 4f * art + cos(angle) * force
-                    val y = min(ground - drop, ground - 9f * art + sin(angle) * force + 250f * art * splash * splash)
-                    drawRect(BloodColors[index % BloodColors.size], Offset(floor(x), floor(y)), Size(drop, drop))
-                }
+        val splash = catchSeconds - LUNGE_SECONDS
+        if (splash > 0f) {
+            repeat(60) { index ->
+                val angle = -PI.toFloat() * pixelNoise(index + 1)
+                val force = (50f + 170f * pixelNoise(index + 200)) * pixel * splash
+                val drop = (1 + (pixelNoise(index + 400) * 3f).toInt()) * pixel
+                val x = pose.x + 4f * pixel + cos(angle) * force
+                val y = min(ground - drop, ground - 9f * pixel + sin(angle) * force + 250f * pixel * splash * splash)
+                draw.rect(BloodColors[index % BloodColors.size], x, y, drop, drop)
             }
         }
     }

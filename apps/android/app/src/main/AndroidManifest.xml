@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- For the "Private tabs are open" notification. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Phones and tablets without these can still install Dino. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -99,5 +101,8 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".browser.ClosePrivateTabsReceiver"
+            android:exported="false" />
     </application>
 </manifest>

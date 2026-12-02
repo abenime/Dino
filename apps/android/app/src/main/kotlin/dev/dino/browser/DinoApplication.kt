@@ -4,6 +4,7 @@ import android.app.Application
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.webkit.WebView
+import dev.dino.browser.browser.PrivateTabsNotification
 import dev.dino.browser.contracts.BundledSharedContracts
 import dev.dino.browser.data.BrowserDatabase
 import dev.dino.browser.data.BrowsingRepository
@@ -36,8 +37,13 @@ class DinoApplication : Application() {
         PrivateProfileSession(this)
     }
 
+    /** Set while the browser is open, so the notification button can close its private tabs. */
+    var closePrivateTabs: (() -> Unit)? = null
+
     override fun onCreate() {
         super.onCreate()
+        // A new main process has no private tabs, so an old notification is out of date.
+        if (!isPrivateProcess) PrivateTabsNotification.cancel(this)
         if (isPrivateProcess) WebView.setDataDirectorySuffix("private")
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
     }

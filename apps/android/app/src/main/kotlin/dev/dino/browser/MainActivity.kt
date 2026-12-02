@@ -1,5 +1,11 @@
 package dev.dino.browser
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import androidx.activity.result.contract.ActivityResultContracts
+import android.view.WindowManager
+import android.os.Build
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,6 +17,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -28,6 +38,8 @@ import dev.dino.browser.browser.BrowserRuntime
 import dev.dino.browser.browser.BrowserScreen
 import dev.dino.browser.browser.BrowserViewModel
 import dev.dino.browser.browser.DinoPages
+import dev.dino.browser.browser.PrivateProfile
+import dev.dino.browser.browser.PrivateTabsNotification
 import dev.dino.browser.browser.DownloadController
 import dev.dino.browser.browser.FileChooserController
 import dev.dino.browser.browser.MainCoordinatorViewModel
@@ -39,6 +51,7 @@ import dev.dino.browser.browser.TabSessionStore
 import dev.dino.browser.contracts.SharedContractSnapshot
 import dev.dino.browser.onboarding.AwakeningState
 import dev.dino.browser.onboarding.OnboardingScreen
+import dev.dino.browser.ui.splash.DinoSplash
 import dev.dino.browser.ui.theme.DinoTheme
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +69,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var fileChooser: FileChooserController
     private lateinit var downloads: DownloadController
     private lateinit var runtime: BrowserRuntime
+    private var privateTabCount = 0
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && privateTabCount > 0) PrivateTabsNotification.show(this, privateTabCount)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +92,9 @@ class MainActivity : ComponentActivity() {
         )
         // Only on a real launch. A rebuilt screen would open the same link again.
         if (savedInstanceState == null) openLink(intent)
+        watchPrivateTabs()
+        // A link from another app opens straight away, without the opening animation.
+        val showSplash = savedInstanceState == null && intent?.action != Intent.ACTION_VIEW
 
         setContent {
             val settings by coordinator.settings.collectAsStateWithLifecycle()
@@ -93,20 +113,29 @@ class MainActivity : ComponentActivity() {
                     browserViewModel.message("Onboarding completion could not be saved yet; Dino will retry safely")
                 }
             }
+            var splashState by rememberSaveable { mutableIntStateOf(if (showSplash) SPLASH_PLAYING else SPLASH_DONE) }
             DinoTheme(contractSnapshot.themeCatalog.theme(settings.theme)) {
-                if (!settings.loaded || !onboarding.initialized) {
-                    BootScreen()
-                } else {
-                    DinoApp(
-                        coordinator = coordinator,
-                        browserViewModel = browserViewModel,
-                        runtime = runtime,
-                        permissions = permissions,
-                        contracts = contractSnapshot,
-                        onOpenPrivate = ::openPrivateWindow,
-                        onShare = ::sharePage,
-                        onCopy = ::copyLink,
-                    )
+                // One splash stays on top the whole time. The app appears underneath once it starts to fade.
+                Box(Modifier.fillMaxSize()) {
+                    if (splashState != SPLASH_PLAYING) {
+                        if (!settings.loaded || !onboarding.initialized) {
+                            BootScreen()
+                        } else {
+                            DinoApp(
+                                coordinator = coordinator,
+                                browserViewModel = browserViewModel,
+                                runtime = runtime,
+                                permissions = permissions,
+                                contracts = contractSnapshot,
+                                onOpenPrivate = ::openPrivateWindow,
+                                onShare = ::sharePage,
+                                onCopy = ::copyLink,
+                            )
+                        }
+                    }
+                    if (splashState != SPLASH_DONE) {
+                        DinoSplash(onReveal = { splashState = SPLASH_FADING }, onFinished = { splashState = SPLASH_DONE })
+                    }
                 }
             }
         }
@@ -150,12 +179,62 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        dinoApplication.closePrivateTabs = null
         if (::runtime.isInitialized) runtime.destroyAll()
+        // Leaving Dino ends the private session. A rebuilt screen keeps its private tabs.
+        if (isFinishing && privateTabCount > 0) {
+            PrivateTabsNotification.cancel(this)
+            PrivateProfile.erase(this)
+        }
         super.onDestroy()
     }
 
+    /**
+     * Keeps the notification, the private profile, and screen privacy in step with the open tabs.
+     * While a private tab is on screen, Android shows a blank preview in recent apps and blocks screenshots.
+     */
+    private fun watchPrivateTabs() {
+        // Clears anything left by private tabs that were open when Dino last stopped unexpectedly.
+        if (browserViewModel.tabs.value.tabs.none { it.privateMode }) PrivateProfile.erase(this)
+        dinoApplication.closePrivateTabs = { runtime.closeAllPrivateTabs() }
+        lifecycleScope.launch {
+            browserViewModel.tabs.collect { state ->
+                if (state.activeTab.privateMode) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                val count = state.tabs.count { it.privateMode }
+                if (count == privateTabCount) return@collect
+                val wasOpen = privateTabCount > 0
+                privateTabCount = count
+                if (count > 0) {
+                    PrivateTabsNotification.show(this@MainActivity, count)
+                } else if (wasOpen) {
+                    PrivateTabsNotification.cancel(this@MainActivity)
+                    // Waits for WebView to let go of the closed pages before deleting their data.
+                    window.decorView.postDelayed({ PrivateProfile.erase(this@MainActivity) }, PRIVATE_ERASE_DELAY_MS)
+                }
+            }
+        }
+    }
+
     private fun openPrivateWindow() {
-        startActivity(Intent(this, PrivateBrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!PrivateProfile.supported) {
+            // This phone's WebView is too old for separate profiles, so private browsing uses its own window.
+            startActivity(Intent(this, PrivateBrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        runtime.addTab(DinoPages.NEW_TAB, privateTab = true)
+        askForNotificationsOnce()
+    }
+
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || PrivateTabsNotification.canShow(this)) return
+        val preferences = getSharedPreferences("dino_private", MODE_PRIVATE)
+        if (preferences.getBoolean("asked_notifications", false)) return
+        preferences.edit().putBoolean("asked_notifications", true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun sharePage(title: String, url: String) {
@@ -229,3 +308,8 @@ private fun BootScreen() {
         CircularProgressIndicator(Modifier.padding(top = 18.dp))
     }
 }
+
+private const val SPLASH_PLAYING = 0
+private const val SPLASH_FADING = 1
+private const val SPLASH_DONE = 2
+private const val PRIVATE_ERASE_DELAY_MS = 1_000L

@@ -121,7 +121,7 @@ class BrowserViewModel(
         _page.value = PageState(url = saved.activeTab.url, title = saved.activeTab.title)
     }
 
-    fun addTab(url: String = DinoPages.NEW_TAB): Long {
+    fun addTab(url: String = DinoPages.NEW_TAB, privateTab: Boolean = privateMode): Long {
         val destination = when (val decision = NavigationPolicy.evaluate(url)) {
             is NavigationDecision.Allow -> decision.url
             is NavigationDecision.Block -> {
@@ -130,7 +130,7 @@ class BrowserViewModel(
             }
         }
         val previous = _tabs.value
-        val updated = previous.add(url = destination, privateMode = privateMode)
+        val updated = previous.add(url = destination, privateMode = privateMode || privateTab)
         _tabs.value = updated
         if (updated === previous || updated.activeTabId == previous.activeTabId) {
             message("Tab limit reached")
@@ -168,6 +168,27 @@ class BrowserViewModel(
         }
         return closed
     }
+
+    /** Closes every private tab, and returns the ones that were closed. */
+    fun closePrivateTabs(): List<Long> {
+        val before = _tabs.value
+        val closed = before.tabs.filter { it.privateMode }.map { it.id }
+        if (closed.isEmpty()) return closed
+        _tabs.value = before.closePrivate()
+        closed.forEach(blockedRequestCounts::remove)
+        val active = _tabs.value.activeTab
+        blockedRequestCounts.start(active.id, 0L)
+        _page.value = PageState(
+            url = active.url,
+            title = active.title,
+            blockedRequests = blockedRequestCounts.count(active.id),
+            lastBlockedReason = blockedRequestCounts.lastReason(active.id),
+        )
+        return closed
+    }
+
+    fun isPrivateTab(tabId: Long): Boolean =
+        privateMode || _tabs.value.tabs.firstOrNull { it.id == tabId }?.privateMode == true
 
     fun onPageStarted(tabId: Long, url: String, documentGeneration: Long = 0L) {
         val boundedUrl = url.take(MAX_URL_LENGTH)
@@ -222,7 +243,7 @@ class BrowserViewModel(
                 )
             }
         }
-        if (!privateMode && !DinoPages.isLocal(boundedUrl)) {
+        if (!isPrivateTab(tabId) && !DinoPages.isLocal(boundedUrl)) {
             viewModelScope.launch { browsingRepository?.recordVisit(boundedUrl, title.orEmpty()) }
         }
     }
@@ -265,7 +286,7 @@ class BrowserViewModel(
     }
 
     fun addBookmark(url: String = _page.value.url, title: String = _page.value.title) {
-        if (privateMode) {
+        if (isPrivateTab(_tabs.value.activeTabId)) {
             message("Bookmarks are unavailable in private browsing")
             return
         }

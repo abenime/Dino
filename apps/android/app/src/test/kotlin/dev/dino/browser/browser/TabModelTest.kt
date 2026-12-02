@@ -44,4 +44,42 @@ class TabModelTest {
         assertFalse(state.tabs.first().desktopMode)
         assertEquals(100, state.tabs.first().textZoom)
     }
+
+    @Test
+    fun `closing private tabs keeps normal tabs and picks the last one used`() {
+        var state = TabState.initial(now = 1)
+            .add("https://two.example", now = 2)
+            .add("https://secret.example", privateMode = true, now = 3)
+            .add("https://hidden.example", privateMode = true, now = 4)
+        state = state.select(2, now = 5).select(4, now = 6)
+        state = state.closePrivate(now = 7)
+        assertEquals(listOf(1L, 2L), state.tabs.map { it.id })
+        assertEquals(2L, state.activeTabId)
+    }
+
+    @Test
+    fun `closing private tabs when only private tabs are open leaves one new tab`() {
+        var state = TabState.initial(privateMode = true, now = 1).add(privateMode = true, now = 2)
+        state = state.closePrivate(now = 3)
+        assertEquals(1, state.tabs.size)
+        assertFalse(state.activeTab.privateMode)
+        assertEquals(DinoPages.NEW_TAB, state.activeTab.url)
+        assertTrue(state.activeTab.id > 2L)
+    }
+
+    @Test
+    fun `closing private tabs does nothing when there are none`() {
+        val state = TabState.initial(now = 1).add(now = 2)
+        assertEquals(state, state.closePrivate(now = 3))
+    }
+
+    @Test
+    fun `private tabs are never saved for the next launch`() {
+        val state = TabState.initial(now = 1)
+            .add("https://saved.example", now = 2)
+            .add("https://secret.example", privateMode = true, now = 3)
+        val saved = TabSession.encode(state)
+        assertFalse(saved.contains("secret"))
+        assertTrue(saved.contains("saved.example"))
+    }
 }

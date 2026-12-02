@@ -57,7 +57,7 @@ adb shell wm dismiss-keyguard || true
 adb shell am start -W -n "$activity" >/dev/null
 check "starts with the game" wait_for "Catch her to wake the browser" 40
 shot game
-check "shows the whole game, including its Jump button" wait_for 'text="Jump"'
+check "shows how to jump" wait_for 'Tap anywhere to jump'
 sleep 2
 check "keeps running" alive
 
@@ -94,7 +94,7 @@ check "skips the game and keeps open tabs after a restart" wait_for "Tabs, 2 ope
 shot restored
 
 tap "Browser menu" || true
-check "opens the menu" wait_for "New private window"
+check "opens the menu" wait_for "New private tab"
 shot menu
 tap "Settings" || true
 check "opens settings" wait_for "Theme"
@@ -102,9 +102,17 @@ shot settings
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 tap "Browser menu" || true
-wait_for "New private window" || true
-tap "New private window" || true
-check "opens a private window" wait_for "Private browsing avoids" 25
+wait_for "New private tab" || true
+tap "New private tab" || true
+# Android 13 and later ask once whether Dino may show the private tabs notification.
+tap "Allow" || tap "ALLOW" || true
+check "opens a private tab" wait_for "Private tab. Its history" 25
+check "shows the private tabs notification" bash -c "adb shell dumpsys notification --noredact | grep -q 'private tab open'"
+check "hides private tabs from recent apps and screenshots" bash -c "adb shell dumpsys window windows | grep -A30 'dev.dino.browser' | grep -q 'FLAG_SECURE\\|SECURE'"
+tap "Tabs, [0-9]+ open, private tab" || true
+tap "Close private tab" || true
+check "closes private tabs from the tab list" wait_for "Tabs, [0-9]+ open\"" 10
+check "removes the notification when private tabs close" bash -c "! adb shell dumpsys notification --noredact | grep -q 'private tab open'"
 check "keeps running at the end" alive
 
 if adb logcat -d -s AndroidRuntime:E | grep -A12 "FATAL EXCEPTION" | grep -q "$package"; then

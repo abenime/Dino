@@ -33,6 +33,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -117,15 +118,14 @@ fun BrowserScreen(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val omniboxState = if (viewModel.privateMode) remember { mutableStateOf("") } else rememberSaveable { mutableStateOf("") }
-    var omnibox by omniboxState
+    // Plain remember keeps private addresses out of the state Android saves to disk.
+    var omnibox by remember { mutableStateOf("") }
     var omniboxFocused by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<BrowserPanel?>(null) }
     var findOpen by remember { mutableStateOf(false) }
-    val findTextState = if (viewModel.privateMode) remember { mutableStateOf("") } else rememberSaveable { mutableStateOf("") }
-    var findText by findTextState
+    var findText by remember { mutableStateOf("") }
     var browserLaidOut by remember { mutableStateOf(false) }
     var zoomOpen by remember { mutableStateOf(false) }
     var clearConfirmation by remember { mutableStateOf(false) }
@@ -133,6 +133,7 @@ fun BrowserScreen(
     var clearBookmarks by rememberSaveable { mutableStateOf(true) }
     var clearCookies by rememberSaveable { mutableStateOf(true) }
     var clearCacheAndStorage by rememberSaveable { mutableStateOf(true) }
+    val activePrivate = viewModel.privateMode || tabs.activeTab.privateMode
 
     LaunchedEffect(page.url, omniboxFocused) {
         if (!omniboxFocused) omnibox = if (DinoPages.isLocal(page.url)) "" else page.url
@@ -168,7 +169,7 @@ fun BrowserScreen(
         keyboard?.hide()
     }
 
-    fun newTab() {
+    fun newTab(privateTab: Boolean = false) {
         val start = settings.homepage.takeIf { it.isNotBlank() }?.let {
             when (val parsed = OmniboxParser.parse(it, settings.searchEngine.queryTemplate)) {
                 is OmniboxTarget.Navigate -> parsed.uri
@@ -176,7 +177,7 @@ fun BrowserScreen(
                 is OmniboxTarget.Reject -> DinoPages.NEW_TAB
             }
         } ?: DinoPages.NEW_TAB
-        runtime.addTab(start)
+        runtime.addTab(if (privateTab) DinoPages.NEW_TAB else start, privateTab)
         panel = null
     }
 
@@ -196,14 +197,18 @@ fun BrowserScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             Column(Modifier.background(MaterialTheme.colorScheme.surfaceVariant).statusBarsPadding()) {
-                if (viewModel.privateMode) {
+                if (activePrivate) {
                     Row(
                         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(PixelIcons.Private, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Private browsing avoids Dino-managed durable history", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (viewModel.privateMode) "Private browsing avoids Dino-managed durable history"
+                            else "Private tab. Its history, cookies, and site data are deleted when private tabs close.",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
                     }
                 }
                 Row(
@@ -229,12 +234,13 @@ fun BrowserScreen(
                         onReload = { if (page.loading) runtime.stop() else runtime.reload() },
                         modifier = Modifier.weight(1f),
                     )
-                    TabCountButton(tabs.tabs.size) { panel = BrowserPanel.TABS }
+                    TabCountButton(tabs.tabs.size, activePrivate) { panel = BrowserPanel.TABS }
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(PixelIcons.Menu, "Browser menu") }
                         BrowserMenu(
                             expanded = menuOpen,
-                            privateMode = viewModel.privateMode,
+                            privateMode = activePrivate,
+                            canOpenPrivate = !viewModel.privateMode,
                             desktopMode = tabs.activeTab.desktopMode,
                             protectionDisabled = runtime.isProtectionDisabledFor(page.url, protectionBypasses),
                             onDismiss = { menuOpen = false },
@@ -294,7 +300,8 @@ fun BrowserScreen(
                 onBack = runtime::goBack,
                 onForward = runtime::goForward,
                 onHome = { runtime.load(DinoPages.NEW_TAB) },
-                onNewTab = ::newTab,
+                // In a private tab, + opens another private tab.
+                onNewTab = { newTab(privateTab = activePrivate) },
             )
         },
     ) { padding ->
@@ -346,7 +353,9 @@ fun BrowserScreen(
                     tabs = tabs,
                     onSelect = { runtime.selectTab(it); panel = null },
                     onClose = { runtime.closeTab(it) },
-                    onNew = ::newTab,
+                    onNew = { newTab() },
+                    onNewPrivate = if (viewModel.privateMode) null else ({ panel = null; onOpenPrivate() }),
+                    onCloseAllPrivate = if (viewModel.privateMode) null else ({ runtime.closeAllPrivateTabs() }),
                 )
                 BrowserPanel.BOOKMARKS -> BookmarksPanel(
                     bookmarks = bookmarks,
@@ -535,18 +544,30 @@ private fun Omnibox(
 
 /** Square tab counter. */
 @Composable
-private fun TabCountButton(count: Int, onClick: () -> Unit) {
+private fun TabCountButton(count: Int, privateTab: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Tabs, $count open" }) {
-        Box(
-            Modifier
-                .size(26.dp)
-                .background(colors.onSurface, PixelShape.Small)
-                .padding(2.dp)
-                .background(colors.surfaceVariant, PixelShape.Small),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "Tabs, $count open" + if (privateTab) ", private tab" else "" }) {
+        Box(Modifier.size(30.dp)) {
+            Box(
+                Modifier
+                    .size(26.dp)
+                    .align(Alignment.Center)
+                    .background(colors.onSurface, PixelShape.Small)
+                    .padding(2.dp)
+                    .background(colors.surfaceVariant, PixelShape.Small),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
+            }
+            // A small mask shows that the open tab is private.
+            if (privateTab) {
+                Icon(
+                    PixelIcons.Private,
+                    null,
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(14.dp).align(Alignment.TopEnd).background(colors.surfaceVariant),
+                )
+            }
         }
     }
 }
@@ -557,6 +578,7 @@ private enum class MenuAction { NEW_TAB, PRIVATE, BOOKMARK, BOOKMARKS, HISTORY, 
 private fun BrowserMenu(
     expanded: Boolean,
     privateMode: Boolean,
+    canOpenPrivate: Boolean,
     desktopMode: Boolean,
     protectionDisabled: Boolean,
     onDismiss: () -> Unit,
@@ -570,7 +592,7 @@ private fun BrowserMenu(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         MenuItem("New tab") { onAction(MenuAction.NEW_TAB) }
-        if (!privateMode) MenuItem("New private window") { onAction(MenuAction.PRIVATE) }
+        if (canOpenPrivate) MenuItem("New private tab") { onAction(MenuAction.PRIVATE) }
         MenuDivider()
         if (!privateMode) {
             MenuItem("History") { onAction(MenuAction.HISTORY) }
@@ -674,17 +696,31 @@ private fun BrowserBottomBar(
 }
 
 @Composable
-private fun TabsPanel(tabs: TabState, onSelect: (Long) -> Unit, onClose: (Long) -> Unit, onNew: () -> Unit) {
+private fun TabsPanel(
+    tabs: TabState,
+    onSelect: (Long) -> Unit,
+    onClose: (Long) -> Unit,
+    onNew: () -> Unit,
+    onNewPrivate: (() -> Unit)?,
+    onCloseAllPrivate: (() -> Unit)?,
+) {
+    val privateCount = tabs.tabs.count { it.privateMode }
     PanelHeader("Tabs", PixelIcons.Dino)
     LazyColumn(Modifier.fillMaxHeight(.72f)) {
         items(tabs.tabs, key = { it.id }) { tab ->
+            val colors = MaterialTheme.colorScheme
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).background(
-                    if (tab.id == tabs.activeTabId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.background,
+                    when {
+                        tab.id == tabs.activeTabId -> colors.secondaryContainer
+                        tab.privateMode -> colors.surfaceVariant
+                        else -> colors.background
+                    },
                     PixelShape.Large,
                 ).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (tab.privateMode) Icon(PixelIcons.Private, "Private tab", modifier = Modifier.padding(start = 4.dp).size(18.dp))
                 TextButton(onClick = { onSelect(tab.id) }, modifier = Modifier.weight(1f)) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(tab.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -694,7 +730,23 @@ private fun TabsPanel(tabs: TabState, onSelect: (Long) -> Unit, onClose: (Long) 
                 IconButton(onClick = { onClose(tab.id) }, enabled = tabs.tabs.size > 1) { Icon(PixelIcons.Close, "Close tab") }
             }
         }
-        item { Button(onClick = onNew, modifier = Modifier.fillMaxWidth().padding(12.dp), shape = PixelShape.Small) { Text("New tab") } }
+        item {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onNew, modifier = Modifier.weight(1f), shape = PixelShape.Small) { Text("New tab") }
+                onNewPrivate?.let { open ->
+                    FilledTonalButton(onClick = open, modifier = Modifier.weight(1f), shape = PixelShape.Small) { Text("Private tab") }
+                }
+            }
+        }
+        if (privateCount > 0 && onCloseAllPrivate != null) {
+            item {
+                OutlinedButton(
+                    onClick = onCloseAllPrivate,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    shape = PixelShape.Small,
+                ) { Text(if (privateCount == 1) "Close private tab" else "Close all $privateCount private tabs") }
+            }
+        }
     }
 }
 
