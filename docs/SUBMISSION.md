@@ -21,7 +21,7 @@ Shorter option: Survive a haunted pixel runner to unlock a real browser.
 
 ### Inspiration
 
-Browsers are the one app people open all day, and they look the same everywhere. The offline-dinosaur runner shows that a tiny game can make a plain tool memorable. We asked what happens if the game is the front door: you play first, and winning turns the costume into a working browser. The game never gets in the way afterward. It stays one tap away as free play.
+Browsers are the one app people open all day, and they look the same everywhere. The offline-dinosaur runner shows that a tiny game can make a plain tool memorable. I asked what happens if the game is the front door: you play first, and winning turns the costume into a working browser. The game never gets in the way afterward. It stays one tap away as free play.
 
 ### What it does
 
@@ -42,14 +42,14 @@ Replay the game from settings at any time.
 Apps:
 
 - **Windows:** Svelte 5, TypeScript, Tauri 2, Rust, and WebView2-backed child webviews
-- **Linux:** the same interface hosted in Electron, packaged as a `.deb`. We chose Electron because Ubuntu's WebKitGTK cannot make video calls.
+- **Linux:** the same interface hosted in Electron, packaged as a `.deb`. I chose Electron because Ubuntu's WebKitGTK cannot make video calls.
 - **Android:** Kotlin, Jetpack Compose, and Android System WebView, with private tabs in a separate process
 
 Dino uses maintained platform web engines. It does not ship a custom engine.
 
-### How we built it
+### How I built it
 
-We used Kiro for spec-driven development, in this order:
+I used Kiro for spec-driven development, in this order:
 
 1. **Steering first.** Five always-on files (`product`, `tech`, `structure`, `security`, `performance`) set the rules before any code: explicit `GAME -> TRANSFORMATION -> BROWSER` states, no custom engine, deny-by-default permissions, and no speed claim without release-build evidence.
 2. **One spec per app.** Windows, Android, Linux, and release each have EARS requirements, a design with a traceability table, and a task plan.
@@ -59,7 +59,7 @@ We used Kiro for spec-driven development, in this order:
 
 ### Challenges
 
-- Ordinary iframes cannot show sites that refuse framing, so Windows uses Tauri's child-webview API. We pinned it, documented the risk, and gave remote pages no shell capability.
+- Ordinary iframes cannot show sites that refuse framing, so Windows uses Tauri's child-webview API. I pinned it, documented the risk, and gave remote pages no shell capability.
 - Calls broke on Ubuntu's WebKitGTK, which led to the Electron Linux app. The Linux end-to-end run includes a real WebRTC call.
 - Keeping a scary costume from becoming a burden. The effects are limited to the game, the transition, and the new-tab page. Normal browsing has no overlay.
 
@@ -68,11 +68,11 @@ We used Kiro for spec-driven development, in this order:
 - Three working apps from one set of contracts, built automatically on every push to `main`
 - 36 shared golden vectors, 63 Windows-shell tests (last run 2026-11-12), 17 Linux unit tests, and 76 headless Linux end-to-end checks that pass
 - Original art only: eight dinosaurs and five scenes as validated, script-free SVG
-- Public claims that match what we measured. Windows launch behavior, device performance, and accessibility audits are not yet verified, and the docs say so.
+- Public claims that match what I measured. Windows launch behavior, device performance, and accessibility audits are not yet verified, and the docs say so.
 
-### What we learned
+### What I learned
 
-Writing the security and product rules once as steering saved the most time. The agent kept refusing shortcuts, such as widening a remote page's permissions, because the steering said no. Task evidence rules also stopped us from calling work done too early.
+Writing the security and product rules once as steering saved the most time. The agent kept refusing shortcuts, such as widening a remote page's permissions, because the steering said no. Task evidence rules also stopped me from calling work done too early.
 
 ### What's next
 
@@ -93,16 +93,16 @@ The layout and default dark palette are inspired by Google Chrome. All sprites, 
 - Validate source: `npm ci && npm run check` at the repository root. Linux app: `cd apps/desktop && npm ci`, then `cd ../linux && npm ci && npm run validate`.
 - Start with `.kiro/steering/`, `.kiro/specs/`, and `.kiro/hooks/`.
 
-## How we used Kiro
+## How I used Kiro
 
-**Kiro CLI and Kiro IDE.** We used both. The CLI did most of the building.
+**Kiro CLI and Kiro IDE.** I used both. The CLI did most of the building.
 
-- **CLI:** Faster to start and lighter on memory than an IDE window. We ran several CLI sessions at once, for example one on the Android app, one on the Linux app, and one on the shared validators, each in its own terminal. The CLI is also where we are most comfortable, so we stayed in flow. Steering, specs, and hooks load the same way in both, so every session followed the same rules.
+- **CLI:** Faster to start and lighter on memory than an IDE window. I ran several CLI sessions at once, for example one on the Android app, one on the Linux app, and one on the shared validators, each in its own terminal. The CLI is also where I am most comfortable, so I stayed in flow. Steering, specs, and hooks load the same way in both, so every session followed the same rules.
 - **IDE:** Used for the structured parts of the work: writing and reviewing the specs, steering, and hook files, and reading diffs before accepting them.
 
-We did not use Kiro Web or Kiro Crew.
+I did not use Kiro Web or Kiro Crew.
 
-**Steering.** Five always-on files hold durable decisions. The biggest effect came from the `security` and `product` files. They are written as rules the agent can check, for example "Reject `javascript:`, `data:`, and `file:` from the omnibox" and "Do not claim anonymity." `tech` and `structure` kept three apps in separate folders with one shared contract. We updated them when Linux was added, instead of letting the code drift from them.
+**Steering.** Five always-on files hold durable decisions. The biggest effect came from the `security` and `product` files. They are written as rules the agent can check, for example "Reject `javascript:`, `data:`, and `file:` from the omnibox" and "Do not claim anonymity." `tech` and `structure` kept three apps in separate folders with one shared contract. I updated them when Linux was added, instead of letting the code drift from them.
 
 **Specs.** Four specs (`windows-browser`, `android-browser`, `linux-browser`, `release-and-submission`) hold about 200 EARS acceptance criteria. Each design ends with a requirements traceability table. Each task has a requirement marker, and a checked task needs an evidence marker that names a command or run. Compared with vibe coding, this made the agent stop at security boundaries and left a record of what was and was not verified. About 150 tasks and subtasks across the specs are still unchecked on purpose, because Windows launch, device, accessibility, signing, and benchmark evidence does not exist yet. Parallel CLI sessions worked well with specs, because each session could take a different spec or task without overlapping.
 
@@ -116,6 +116,6 @@ We did not use Kiro Web or Kiro Crew.
 
 The validators also reject hook commands that look destructive.
 
-**Custom tooling.** `tools/validate-specs.mjs` checks spec structure, evidence markers, and hook safety. `tools/release/` writes non-signing release evidence. We did not use MCP servers, Kiro powers, or custom agents.
+**Custom tooling.** `tools/validate-specs.mjs` checks spec structure, evidence markers, and hook safety. `tools/release/` writes non-signing release evidence. I did not use MCP servers, Kiro powers, or custom agents.
 
 **Property-based testing.** The desktop shell uses fast-check for URL parsing, omnibox routing, geometry, tab ordering, persistence, tracker matching, and the game engine. These tests feed arbitrary and malformed input into code that handles untrusted addresses and stored state, which example-based tests tend to miss.
