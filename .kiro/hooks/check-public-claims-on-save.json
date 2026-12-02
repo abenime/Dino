@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Flag overclaims in public text",
+      "trigger": "PostFileSave",
+      "description": "Lists risky words such as anonymous, unblockable, or fastest in public docs so a person can check them against the product steering. Reports only.",
+      "matcher": "^(README\\.md|docs/(HACKATHON|SUBMISSION|PRIVACY)\\.md|apps/[a-z]+/README\\.md)$",
+      "action": {
+        "type": "command",
+        "command": "grep -n -i -E \"anonym|untrackable|blocks all|100% (secure|private)|fastest|custom (browser )?engine\" README.md docs/HACKATHON.md docs/SUBMISSION.md docs/PRIVACY.md"
+      },
+      "timeout": 20
+    }
+  ]
+}

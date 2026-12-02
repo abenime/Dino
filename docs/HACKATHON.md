@@ -1,6 +1,6 @@
 # Hackathon demo and submission
 
-## One-sentence pitch
+Dino is the browser you have to earn: outrun a pixel T. rex in an original runner, score 100, and watch the dinosaur awaken into a real browser. It ships for Windows, Linux, and Android on maintained platform web engines.
 
 Dino is the browser you have to survive: score 100 in an original pixel runner, watch the dinosaur awaken, and reveal a Windows-first browser shell with an Android companion architecture.
 

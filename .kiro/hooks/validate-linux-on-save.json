@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Type-check Linux app after save",
+      "trigger": "PostFileSave",
+      "description": "Type-checks the Electron host after a Linux source save without changing files.",
+      "matcher": "^apps/linux/(src|test)/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npm --prefix apps/linux run check --silent"
+      },
+      "timeout": 90
+    }
+  ]
+}

@@ -11,6 +11,7 @@ shared/                Versioned cross-platform data, passive art, and vectors
 tools/                 Root validation tools and tests
 docs/                  Architecture, security, privacy, performance, and submission guidance
 apps/desktop/          Existing Windows Svelte/Tauri/Rust shell and packaging
+apps/linux/            Electron host for the desktop shell and the .deb package
 apps/android/          Existing Android-owned Gradle build and application
 dino.txt               Optional project-intent record, protected when present
 ```
@@ -41,4 +42,4 @@ Keep files focused. Split a component when it mixes engine callbacks, policy, pe
 
 ## Documentation and traceability
 
-Requirement IDs begin with `W` for Windows, `A` for Android, and `R` for release. Design traceability maps every requirement group to components and tests. Task files stay unchecked until implementation and validation are complete. Shared contract changes cite affected vectors and both platform consumers.
+Requirement IDs begin with `W` for Windows, `L` for Linux, `A` for Android, and `R` for release. Design traceability maps every requirement group to components and tests. Task files stay unchecked until implementation and validation are complete. Shared contract changes cite affected vectors and both platform consumers.

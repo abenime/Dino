@@ -8,7 +8,7 @@ import { validateTaskPlan } from './lib/spec-task-validation.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [];
 const steeringNames = ['product', 'tech', 'structure', 'security', 'performance'];
-const specNames = ['windows-browser', 'android-browser', 'release-and-submission'];
+const specNames = ['windows-browser', 'android-browser', 'linux-browser', 'release-and-submission'];
 const unresolved = /\b(?:TODO|TBD|FIXME|XXX|PLACEHOLDER)\b/i;
 
 async function text(path) {

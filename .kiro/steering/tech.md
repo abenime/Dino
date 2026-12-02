@@ -7,6 +7,7 @@ inclusion: always
 
 - **Windows reference:** Svelte 5 and TypeScript in the trusted local UI, Tauri 2 with a Rust native layer, separate unprivileged WebView2-backed child webviews for remote pages, bounded atomic JSON state, and cancellable commands/events.
 - **Android companion:** Kotlin, Jetpack Compose with Material 3, Android System WebView wrapped at one boundary, Coroutines/Flow/ViewModel, Room, DataStore, and platform download/file APIs.
+- **Linux desktop:** the same Svelte shell from `apps/desktop` hosted in Electron with a sandboxed view per remote page and a `.deb` package. Electron is used because WebKitGTK cannot make video calls. Page views get no Node.js, preload bridge, or shell link, and Chromium security updates arrive only through new Electron builds.
 - **Shared foundation:** versioned JSON, passive SVG, Markdown, and dependency-free Node.js validation. Shared artifacts contain no executable runtime code.
 
 Pin exact platform versions in app-local lockfiles, Cargo files/toolchains, Gradle files, or manifests. Prefer stable supported releases. The desktop currently pins Tauri's child-webview API behind its `unstable` feature because ordinary iframes cannot host many sites; retain the app-local rationale, exact pins, Windows integration gate, and safe preview fallback until a stable reviewed replacement exists. Do not widen remote-page capabilities to avoid that limitation.
