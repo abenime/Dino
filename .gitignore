@@ -46,5 +46,6 @@ reports/
 !.env.example
 
 # Kiro steering, specs, and hooks are project source and must stay visible.
-!.kiro/
-!.kiro/**
+.kiro/
+.kiro/**
+
